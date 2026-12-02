@@ -68,11 +68,13 @@ beforeAll(async () => {
   api = await subirApi();
   clinicaA = await api.novaClinica();
   clinicaB = await api.novaClinica();
-  adminA = api.sessao(clinicaA, 'admin');
-  recepA = api.sessao(clinicaA, 'recepcao');
-  profA = api.sessao(clinicaA, 'profissional');
-  finA = api.sessao(clinicaA, 'financeiro');
-  adminB = api.sessao(clinicaB, 'admin');
+  // O perfil tem de existir também NO BANCO (clinic_members, 0020): o gatilho da série confere admin/recepção
+  // lá, e não só na sessão. Sem o `membro`, toda criação de série cai no 500 do gatilho.
+  adminA = await api.membro(clinicaA, api.sessao(clinicaA, 'admin'), 'admin');
+  recepA = await api.membro(clinicaA, api.sessao(clinicaA, 'recepcao'), 'recepcao');
+  profA = await api.membro(clinicaA, api.sessao(clinicaA, 'profissional'), 'profissional');
+  finA = await api.membro(clinicaA, api.sessao(clinicaA, 'financeiro'), 'financeiro');
+  adminB = await api.membro(clinicaB, api.sessao(clinicaB, 'admin'), 'admin');
   const p1 = await api.http().post('/profissionais').set(cab(adminA)).send({ nome: 'Fisio Ficticio Serie', especialidade: 'Fisioterapia', usuarioId: profA.userId });
   expect(p1.status, JSON.stringify(p1.body)).toBe(201);
   profissionalA = (p1.body as { id: string }).id;

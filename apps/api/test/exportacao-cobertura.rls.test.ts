@@ -183,7 +183,8 @@ beforeAll(async () => {
   api = await subirApi();
   clinicaA = await api.novaClinica();
   clinicaB = await api.novaClinica();
-  const admin = api.sessao(clinicaA, 'admin', 'profissional');
+  // Perfis NO BANCO já no começo (clinic_members, 0020): a série (0103) confere admin/recepção no gatilho.
+  const admin = await api.membro(clinicaA, api.sessao(clinicaA, 'admin', 'profissional'), 'admin', 'profissional');
   const prof = await api.http().post('/profissionais').set(cab(admin)).send({ nome: 'Prof Ficticia', especialidade: 'Terapia ocupacional', usuarioId: admin.userId });
   const tipo = await api.http().post('/tipos-atendimento').set(cab(admin)).send({ nome: 'Avaliacao', minutos: 40 });
   const pac = await api
@@ -328,7 +329,6 @@ beforeAll(async () => {
 
   // Retenção legal (0017): marcada, pedida a retirada por um admin e aprovada por OUTRO.
   const admin2 = api.sessao(clinicaA, 'admin');
-  await api.membro(clinicaA, admin, 'admin', 'profissional');
   await api.membro(clinicaA, admin2, 'admin');
   await api.http().put('/prontuario/pacientes/' + pacienteId + '/retencao-legal').set(cab(admin)).send({ referencia: REFERENCIA_RETENCAO }).expect(200);
   await api.http().post('/prontuario/pacientes/' + pacienteId + '/retencao-legal/retirada').set(cab(admin)).send({ motivo: MOTIVO_RETIRADA }).expect(200);
