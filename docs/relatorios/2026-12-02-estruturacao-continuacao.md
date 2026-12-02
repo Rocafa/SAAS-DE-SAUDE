@@ -330,3 +330,22 @@ O roadmap põe o M1 nas semanas 7–14 do MVP (nov/2026 → jun/2027). Pelo cód
 3. O **#247** (séries recorrentes) responde 500 em `POST /series` em 10 de 13 testes de RLS. O servidor não registra o erro (regra de log sem dado pessoal). Para achar a causa, é preciso Postgres 16 local, ainda não disponível nesta máquina.
 
 **Ambiente:** clone de trabalho fora do OneDrive (caminho curto, por causa do limite de caminho do Windows), com Node 26 e pnpm 9.12.0.
+
+## 11. Log de execução de 02/12 (segunda parte)
+
+| Hora (aprox.) | O quê | Resultado |
+|---|---|---|
+| tarde | Postgres 16.16 portátil instalado fora do repositório (só `localhost`, porta 5433), banco `plataforma_saude` migrado com os papéis `app_migrator`, `app_user` e `app_auth` | testes de RLS rodam localmente, igual ao CI |
+| tarde | **#247 corrigido** (bloqueio 3 da §10). Causa no teste, não no código: as sessões de admin e recepção não estavam registradas em `clinic_members`, e o gatilho `appointment_series_guard` (0103) recusava a criação da série. Correção em `series-recorrentes.rls.test.ts` e `exportacao-cobertura.rls.test.ts` com `api.membro(...)` | commit 8a91df3; RLS 36 arquivos / **809 de 809**; API 1163 (6 pulados por Redis); lint e typecheck limpos |
+| tarde | Cópias antigas do projeto (`repo/`, `clone/`) que o app copiou para dentro do repositório foram para a Lixeira | nada perdido: tudo já estava no GitHub |
+| noite | #242 atualizado com a `main` (`update-branch`) | aguarda aprovação |
+| noite | **#182 diagnosticado** (PR do @Lopesloro, sem mexer no branch). Não é o mesmo caso do #247: o PR libera o cadastro do primeiro TOTP fora do convite, e o teste de contrato `contrato-provedor-better-auth.rls.test.ts:720` ainda afirma a R8 antiga (espera 403, recebe 200). Decisão de regra com aval do `guardiao-lgpd`; opções deixadas no PR | comentário no #182 |
+
+**Estado da fila ao fim do dia** (66 PRs abertos):
+
+- Nenhum PR nosso pode ser mesclado agora. Os aprovados (#189 na `main`; #159, #171, #175, #176 e #179 na pilha do login) dependem da base ou do Trivy.
+- O **#253** passa na auditoria e reprova só no Trivy, que o **#242** resolve. Os dois juntos destravam o CI de todos os outros. Continua sendo a primeira coisa a aprovar.
+- O "Auditoria de dependências" vermelho no #232, #247, #250, #251, #252 e #204 some com o #253 mesclado e um `update-branch`.
+- PRs do @Lopesloro com pedido de mudança: #158, #182, #213, #216, #219, #220, #222, #226 e #227. Ficam com ele (regra: quem abriu faz o merge). O #226 ainda precisa renumerar a migração 0066 para 0083 (ver `docs/04-arquitetura/migracoes-reservadas.md`).
+
+**Próximo passo, assim que houver aprovação:** mesclar o #253 e o #242, rodar `update-branch` nos demais e seguir a ordem da Fase 0 (§5), conferindo o CI de cada um.
