@@ -15,10 +15,11 @@
  * A cada carga o provedor pergunta a sessão PRIMEIRO; se mudou, limpa tudo e só então lista (veto B1
  * do #76: uma lista obtida antes da comparação nunca é gravada).
  */
-import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { paraIsoLocal, somarDias } from '@/lib/ajudante/datas';
 import type { ApiClinica } from '@/lib/api/cliente';
 import { textoDoErro } from '@/components/app/desfazer';
+import { useConsultaGenerica, type EstadoConsulta } from '@/lib/consulta';
 import { JANELA_PADRAO } from '@/lib/api/http';
 import { criarApi, lerConfigApi, paraIndice, type ModoApi } from '@/lib/api/selecionar';
 import type { Agendamento, Paciente, Usuario } from '@/lib/api/tipos';
@@ -124,86 +125,13 @@ export function useDados(): ContextoDados {
   return c;
 }
 
-export type EstadoConsulta<T> =
-  | { estado: 'carregando' }
-  | { estado: 'erro'; mensagem: string; tentarDeNovo: () => void }
-  | { estado: 'pronto'; dados: T };
+// A regra da consulta (e o `useOnline`) é a mesma do portal e mora em `lib/consulta.ts` (#99).
+export { aoRecarregar, ehMesmaPergunta, useOnline, type ChavePergunta, type EstadoConsulta } from '@/lib/consulta';
 
-/**
- * O que fica na tela enquanto a nova resposta não chega. Recarga da MESMA pergunta (atualização em
- * segundo plano) mantém o dado que já está lá, para a tela não piscar. Pergunta DIFERENTE (a pessoa
- * trocou o filtro, o intervalo, o termo de busca) volta a "carregando": senão a tela mostra a
- * resposta da pergunta antiga com a cara de resposta da nova.
- */
-export function aoRecarregar<T>(atual: EstadoConsulta<T>, mesmaPergunta: boolean): EstadoConsulta<T> {
-  return atual.estado === 'pronto' && mesmaPergunta ? atual : { estado: 'carregando' };
-}
-
-/** O que identifica uma pergunta: os filtros (deps) e QUEM pergunta (a instância da API). */
-export interface ChavePergunta {
-  pergunta: string;
-  api: unknown;
-}
-
-/**
- * "Mesma pergunta" exige os mesmos filtros E a mesma API. Trocar de sessão, de clínica ou de papel troca a
- * instância da API: a resposta anterior é de outra pessoa ou de outra clínica e não pode ficar na tela
- * enquanto a nova não chega (R9 do parecer do #103, issue #148). Só `versao` (atualizar em segundo plano)
- * continua sendo a mesma pergunta.
- */
-export function ehMesmaPergunta(anterior: ChavePergunta, atual: ChavePergunta): boolean {
-  return anterior.pergunta === atual.pergunta && anterior.api === atual.api;
-}
+const mensagemDoErroClinica = (e: unknown) => textoDoErro(e, 'Algo falhou.');
 
 /** Carrega dados com os estados de tela (carregando, erro com "Tentar de novo", pronto). */
 export function useConsulta<T>(carregar: (api: ApiClinica) => Promise<T>, deps: unknown[] = []): EstadoConsulta<T> {
   const { api, versao } = useDados();
-  const [tentativa, setTentativa] = useState(0);
-  const [estado, setEstado] = useState<EstadoConsulta<T>>({ estado: 'carregando' });
-  const pergunta = JSON.stringify(deps);
-  const chaveAnterior = useRef<ChavePergunta>({ pergunta, api });
-  const carregarRef = useRef(carregar);
-  // Atualiza o ref DEPOIS do render (escrever em ref durante o render é impuro e quebra em render
-  // concorrente). Sem deps: roda a cada commit, antes do efeito abaixo, que lê sempre o `carregar` mais novo.
-  useLayoutEffect(() => {
-    carregarRef.current = carregar;
-  });
-  useEffect(() => {
-    let vivo = true;
-    const chave: ChavePergunta = { pergunta, api };
-    const mesmaPergunta = ehMesmaPergunta(chaveAnterior.current, chave);
-    chaveAnterior.current = chave;
-    setEstado((e) => aoRecarregar(e, mesmaPergunta));
-    carregarRef.current(api)
-      .then((dados) => vivo && setEstado({ estado: 'pronto', dados }))
-      .catch((e: unknown) =>
-        vivo &&
-        setEstado({
-          estado: 'erro',
-          mensagem: textoDoErro(e, 'Algo falhou.'),
-          tentarDeNovo: () => setTentativa((t) => t + 1),
-        }),
-      );
-    return () => {
-      vivo = false;
-    };
-    // `carregar` vem do ref e muda a cada render, por isso fica fora das deps: recarrega quando os dados
-    // mudam ou ao tentar de novo.
-  }, [api, versao, tentativa, pergunta]);
-  return estado;
-}
-
-export function useOnline(): boolean {
-  const [online, setOnline] = useState(true);
-  useEffect(() => {
-    const atualizar = () => setOnline(navigator.onLine);
-    atualizar();
-    window.addEventListener('online', atualizar);
-    window.addEventListener('offline', atualizar);
-    return () => {
-      window.removeEventListener('online', atualizar);
-      window.removeEventListener('offline', atualizar);
-    };
-  }, []);
-  return online;
+  return useConsultaGenerica({ api, versao, carregar, deps, mensagemDoErro: mensagemDoErroClinica });
 }
