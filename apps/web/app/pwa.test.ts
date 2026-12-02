@@ -286,6 +286,7 @@ describe('service worker - comportamento (sw.js carregado de verdade)', () => {
     const sw = carregarSw({ versao: 'b1' });
     await sw.ciclo('install');
     expect(await sw.buscar('https://cdn.terceiro.test/_next/static/x.js')).toBeUndefined();
-    expect(sw.tudoNoCache().some((u) => u.startsWith('https://cdn.terceiro.test'))).toBe(false);
+    // Compara a origem inteira (e não o começo do texto), para não aceitar `cdn.terceiro.test.outro.com`.
+    expect(sw.tudoNoCache().some((u) => new URL(u, 'https://app.local').origin === 'https://cdn.terceiro.test')).toBe(false);
   });
 });
