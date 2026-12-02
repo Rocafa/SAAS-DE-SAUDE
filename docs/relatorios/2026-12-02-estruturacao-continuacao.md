@@ -304,3 +304,29 @@ O roadmap põe o M1 nas semanas 7–14 do MVP (nov/2026 → jun/2027). Pelo cód
 5. **CVE da imagem base** vira PR automático e prioritário (o #242 é o modelo), e o Trivy não bloqueia PR que não toca `apps/api`.
 6. **Trava anti-regressão** na orquestra: reprovar PR que remove rota, export ou tela que existe na main sem a tarefa pedir (#235 §7).
 7. Toda issue nova aponta para o épico/HU do `backlog-mvp.md`, para medir o avanço do M1 por história, e não por PR.
+
+---
+
+## 10. Andamento de 02/12 (mesmo dia, depois do levantamento)
+
+**Issues fechadas por já estarem resolvidas na `main`** (com o arquivo e a linha comentados em cada uma): #95, #96, #97, #98, #100 e #101. A #99 ficou com só o item 3 aberto, resolvido no #252. A #148 e a #106 receberam a situação item a item.
+
+**PRs novos:**
+
+| PR | O quê | Verificação local |
+|---|---|---|
+| #250 | Este relatório + `migracoes-reservadas.md` | docs |
+| #251 | R9 da #148: troca de sessão, clínica ou papel volta a "carregando" | web: lint, typecheck, 416 testes |
+| #252 | #99 item 3: `lib/consulta.ts` neutro, usado pela clínica e pelo portal (R-47a mantida, com teste) | web: lint, typecheck, 418 testes |
+| **#253** | **`cross-spawn` 7.1.2 por override.** Alerta **crítico** novo (GHSA-ghv9-86vm-4v8m) reprova a "Auditoria de dependências", check obrigatório, em **todo PR** | audit high ok; lint e typecheck nos 3 pacotes; web 413 e shared 27 |
+
+**Correções em PRs abertos:**
+- #232: alerta do CodeQL (alta) em `apps/web/app/pwa.test.ts:289` corrigido (compara `URL.origin`, não `startsWith`).
+- #230: fechado, substituído pelo #233, que já contém o commit e passa no lint.
+
+**Bloqueios:**
+1. A `main` exige 1 aprovação de outra pessoa, inclusive de administrador. Pedida revisão ao @Lopesloro no #242, #250, #251, #252 e #253. **Ordem: #253 e #242 primeiro**, porque destravam a auditoria e o Trivy de todos os outros.
+2. GitHub Actions com queda grave em 02/12 (incidente oficial). Execuções duplicadas e canceladas aparecem como falha no #251; rodar de novo depois.
+3. O **#247** (séries recorrentes) responde 500 em `POST /series` em 10 de 13 testes de RLS. O servidor não registra o erro (regra de log sem dado pessoal). Para achar a causa, é preciso Postgres 16 local, ainda não disponível nesta máquina.
+
+**Ambiente:** clone de trabalho fora do OneDrive (caminho curto, por causa do limite de caminho do Windows), com Node 26 e pnpm 9.12.0.
