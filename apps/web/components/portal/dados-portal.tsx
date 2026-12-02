@@ -10,8 +10,9 @@
  * Na troca de vínculo TODO o estado das telas é descartado (as telas remontam com a chave do vínculo).
  * Nada do portal vai para localStorage, sessionStorage ou cache (G3; §10h).
  */
-import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { ErroPortal, mensagemDoErro, mensagemParaTela, type ClientePortal, type VinculoDaConta } from '@/lib/api/portal';
+import { useConsultaGenerica, useOnline, type EstadoConsulta } from '@/lib/consulta';
 import { criarClientePortal, lerConfigPortal, type ModoPortal } from '@/lib/api/portal-selecionar';
 
 interface ContextoPortal {
@@ -146,53 +147,17 @@ export function usePortal(): ContextoPortal {
   return c;
 }
 
-export type EstadoPortal<T> =
-  | { estado: 'carregando' }
-  | { estado: 'erro'; mensagem: string; tentarDeNovo: () => void }
-  | { estado: 'pronto'; dados: T };
+export type EstadoPortal<T> = EstadoConsulta<T>;
 
+const mensagemDoErroPortal = (e: unknown) => mensagemParaTela(e, 'Algo falhou.');
+
+/**
+ * Mesma regra do lado da clínica, pelo módulo neutro `lib/consulta.ts`: ele não importa nenhum contrato,
+ * então o portal continua sem enxergar nada da clínica (B3, R-47a).
+ */
 export function useConsultaPortal<T>(carregar: (api: ClientePortal) => Promise<T>): EstadoPortal<T> {
   const { api, versao } = usePortal();
-  const [tentativa, setTentativa] = useState(0);
-  const [estado, setEstado] = useState<EstadoPortal<T>>({ estado: 'carregando' });
-  const carregarRef = useRef<(api: ClientePortal) => Promise<T>>(carregar);
-  // Atualiza o ref DEPOIS do render (escrever em ref durante o render é impuro e quebra em render
-  // concorrente). Sem deps: roda a cada commit, antes do efeito abaixo, que lê sempre o `carregar` mais novo.
-  useLayoutEffect(() => {
-    carregarRef.current = carregar;
-  });
-  useEffect(() => {
-    let vivo = true;
-    // Volta a "carregando" ao tentar de novo: sem isto, o "Tentar de novo" depois de um erro deixava
-    // a mensagem de erro na tela até a nova resposta chegar, e nada dizia que a tentativa começou.
-    // (Cópia proposital da regra do lado da clínica: o portal não importa nada de lá — R-47a.)
-    setEstado((e) => (e.estado === 'pronto' ? e : { estado: 'carregando' }));
-    carregarRef.current(api)
-      .then((dados) => vivo && setEstado({ estado: 'pronto', dados }))
-      .catch((e: unknown) =>
-        vivo &&
-        setEstado({ estado: 'erro', mensagem: mensagemParaTela(e, 'Algo falhou.'), tentarDeNovo: () => setTentativa((t) => t + 1) }),
-      );
-    return () => {
-      vivo = false;
-    };
-    // `carregar` vem do ref e muda a cada render, por isso fica fora das deps: recarrega quando os dados
-    // mudam ou ao tentar de novo.
-  }, [api, versao, tentativa]);
-  return estado;
+  return useConsultaGenerica({ api, versao, carregar, mensagemDoErro: mensagemDoErroPortal });
 }
 
-export function useOnlinePortal(): boolean {
-  const [online, setOnline] = useState(true);
-  useEffect(() => {
-    const f = () => setOnline(navigator.onLine);
-    f();
-    window.addEventListener('online', f);
-    window.addEventListener('offline', f);
-    return () => {
-      window.removeEventListener('online', f);
-      window.removeEventListener('offline', f);
-    };
-  }, []);
-  return online;
-}
+export const useOnlinePortal = useOnline;
