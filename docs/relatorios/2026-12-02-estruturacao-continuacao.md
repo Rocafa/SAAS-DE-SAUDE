@@ -344,8 +344,16 @@ O roadmap põe o M1 nas semanas 7–14 do MVP (nov/2026 → jun/2027). Pelo cód
 **Estado da fila ao fim do dia** (66 PRs abertos):
 
 - Nenhum PR nosso pode ser mesclado agora. Os aprovados (#189 na `main`; #159, #171, #175, #176 e #179 na pilha do login) dependem da base ou do Trivy.
-- O **#253** passa na auditoria e reprova só no Trivy, que o **#242** resolve. Os dois juntos destravam o CI de todos os outros. Continua sendo a primeira coisa a aprovar.
+- O **#253** passa na auditoria e reprova só no Trivy, que o **#242** resolve (o Trivy não é obrigatório; ver §11.1). Continua sendo a primeira coisa a aprovar.
 - O "Auditoria de dependências" vermelho no #232, #247, #250, #251, #252 e #204 some com o #253 mesclado e um `update-branch`.
 - PRs do @Lopesloro com pedido de mudança: #158, #182, #213, #216, #219, #220, #222, #226 e #227. Ficam com ele (regra: quem abriu faz o merge). O #226 ainda precisa renumerar a migração 0066 para 0083 (ver `docs/04-arquitetura/migracoes-reservadas.md`).
 
 **Próximo passo, assim que houver aprovação:** mesclar o #253 e o #242, rodar `update-branch` nos demais e seguir a ordem da Fase 0 (§5), conferindo o CI de cada um.
+
+### 11.1 Conferência extra (mesma noite)
+
+- **Checks obrigatórios da `main`** (lidos da proteção da branch): lint/typecheck/testes, RLS, auditoria de dependências, gitleaks, CodeQL, testes ofensivos, ZAP, k6 + SIGTERM, resiliência/backup e trava de TLS. **O Trivy ("Build, scan, SBOM e fumaça") não é obrigatório.**
+- Consequência: o **#253 entra sozinho**, sem esperar o #242. Depois dele, o #242 (que hoje reprova só na auditoria, por causa do `cross-spawn`) precisa de um `update-branch`. **Ordem final: #253 → #242 → #189 (minimatch, já aprovado) → resto da Fase 0.**
+- O único alerta aberto do Dependabot na `main` é o `minimatch` (GHSA-g3hv-75wg-m249, moderado), e o **#189** já o corrige.
+- As falhas restantes no #250, #251 e #252 são todas da auditoria (`cross-spawn`). Rodar de novo não adianta antes do #253 entrar.
+- Issues abertas (11) conferidas contra a `main` e os PRs: todas têm PR em andamento ou dependem de um PR do @Lopesloro. A #180 (item 1, rota `GET /atendimentos/do-agendamento/:id`) já está na `main`; os itens 2 a 4 dependem do #158, que é dele. **Não há issue livre para começar sem colidir com trabalho aberto.**
