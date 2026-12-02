@@ -1,0 +1,306 @@
+# Estruturação para continuação — estado em 02/12/2026
+
+> Levantamento feito sobre a `main` em `d681ace` (26/11/2026), as 81 issues/PRs abertos e o CI do GitHub Actions.
+> **Fonte de cada afirmação:** código da `main`, API pública do GitHub (issues, PRs, check-runs) e os documentos do repositório.
+> Os testes **não** foram rodados localmente (a máquina do levantamento não tem Node, pnpm nem Docker). O estado dos testes vem do CI.
+
+---
+
+## 0. Resumo em 10 linhas
+
+1. A **`main` está verde**: os 19 checks do último commit passaram (lint/typecheck/testes, RLS, ofensivos, ZAP, carga k6, resiliência/backup, CodeQL, gitleaks, auditoria de deps, Terraform). Reexecução de 30/11 também verde.
+2. O backend do núcleo existe: pacientes, agenda, prontuário por nicho cifrado, guias/pacotes, financeiro, responsáveis, portal, WhatsApp (adaptador falso), importador, exportação, auditoria encadeada, criptografia por clínica, MFA (política) e **Better Auth PR 1 e PR 2** (migrações 0001–0065).
+3. O front tem 32 telas, mas **só ~20 de 54 métodos** do contrato `ApiClinica` falam com a API real; o resto ainda vem do adaptador falso (#157).
+4. **O gargalo não é código, é integração:** há **64 PRs abertos**, a maior parte em **pilhas de até 22 PRs** (login real e provisionamento), algumas com CI vermelho.
+5. O **login real (D4)** está quase todo escrito, mas parado numa pilha que começa no **#155** e termina no **#241**; o **#174** (abertura) está marcado "NÃO MESCLAR" até o checklist B1–B8.
+6. Há **colisão de número de migração**: a pilha do login usa 0066–0073 e 0076–0082, e o **#226** também cria uma `0066`. (O #194 usa 0074/0075, que a pilha pulou de propósito: sem colisão.) Tabela em [`migracoes-reservadas.md`](../04-arquitetura/migracoes-reservadas.md).
+7. Um **CVE novo na imagem distroless** (libzstd) derruba o check "Build, scan (Trivy)" em quase todo PR; o **#242** corrige e está verde.
+8. `fila.md` e `CONTEXTO.md` pararam em **03–05/11**; o estado real mais recente está espalhado na issue **#235** e nos corpos dos PRs.
+9. Decisões dos sócios ainda abertas: **D1, D2, D3, D5–D14 e DPO**. Só a **D4** foi tomada (Better Auth, 05/11).
+10. **Próximo passo recomendado:** uma semana de "congelamento de features" para esvaziar a fila de PRs na ordem da §5, depois retomar o M1 pela lista da §6.
+
+---
+
+## 1. O que está pronto na `main`
+
+### 1.1 Backend (`apps/api`)
+
+| Módulo | Situação | Observação |
+|---|---|---|
+| `tenancy` + RLS | ✅ | Guarda de schema no CI reprova tabela sem RLS/policy |
+| `crypto` | ✅ | Chave por clínica, envelope KMS, crypto-shredding, índice cego do CPF |
+| `audit` | ✅ | Trilha encadeada SHA-256; toda rota de escrita/leitura declarada (teste reprova rota nova sem trilha); consulta pela clínica; anomalia vira aviso |
+| `auth` | 🟡 | Política de MFA, MFA recente nas rotas de poder, CSRF, perfil revogado corta sessão, **Better Auth PR 1 (base) e PR 2 (TOTP, bloqueio 5/15, senha vazada)**. Escolha de clínica, convites, recuperação e abertura estão em PR |
+| `patients` | ✅ | Cadastro, responsáveis (menor, apoiador, sigilo do adolescente), busca, CPF com índice cego |
+| `scheduling` | 🟡 | Criar/mover/cancelar, check-in, vínculo de cuidado. **Grade, bloqueios, salas, lista de espera e recorrência estão em PR** |
+| `records` | ✅ | Prontuário por nicho, versionado, notas privadas da psicologia, MFA no compartimento sensível, leitura por agendamento (#192), modelos v2 fisio/TO (#193) |
+| `insurance` | ✅ | Guias simples (sem TISS) e pacotes com saldo à prova de concorrência |
+| `finance` | ✅ | Cobranças, caixa, recibos sem buraco, insumo do Receita Saúde |
+| `portal` | ✅ | Sessão separada, contrato `ApiPortal` |
+| `messaging` | 🟡 | Lembretes WhatsApp com **provedor falso** (falta BSP/Meta) |
+| `imports` | 🟡 | Importador CSV pronto, **desligado em produção** até R3/R10 |
+| `exports` | 🟡 | Manifesto e falha auditada; **falta a rota HTTP da G2** |
+| `jobs` | ✅ | BullMQ com Redis real |
+| `ai` | 🟡 | Só interface + adaptador falso; golden sets sintéticos |
+| `billing`, `prescriptions` | ⬜ | 1 arquivo cada (esqueleto) |
+
+### 1.2 Front (`apps/web`)
+- 32 páginas (equipe, acesso e portal) com design system próprio, Ajudante, PWA.
+- **Modo `fake` é o padrão.** No modo `http`, `criarApi` faz `{ ...fake, ...http }`: o que não tem adaptador real cai no falso em silêncio (#157 mediu 34 de 54 métodos nessa situação).
+
+### 1.3 Infra
+- Terraform do staging pronto e validado no CI, **nada aplicado na AWS**.
+- Imagem distroless com Trivy/SBOM/fumaça.
+
+### 1.4 Testes e CI
+
+| Workflow | O que garante | `main` |
+|---|---|---|
+| CI | lint, typecheck, testes unitários/integração, **isolamento RLS** | ✅ |
+| Segurança | testes ofensivos (banco + HTTP), ZAP, gitleaks, auditoria de deps | ✅ |
+| Testes de produção | resiliência + backup/restauração (Postgres 16), carga k6 + SIGTERM | ✅ |
+| CodeQL | análise estática | ✅ |
+| Infra | fmt, validate, tflint, checkov, scripts do staging, trava TLS | ✅ |
+| E2E do front | Playwright (só roda quando muda o web) | ✅ no último PR que tocou |
+| Imagem da API | build, Trivy, SBOM, fumaça | ⚠️ vermelho nos PRs por CVE novo — ver #242 |
+
+Arquivos de teste: **96 na API, 31 no web, 4 no shared**. Último número medido (ensaio de 27/10): API 986, web 349, RLS 618, E2E 223 — já cresceu desde então.
+
+---
+
+## 2. Issues abertas (14) e o que as resolve
+
+| Issue | Tema | Quem resolve | Situação |
+|---|---|---|---|
+| #107 S2 | Provedor de sessão real | pilha do Better Auth (#155 → #174) | PR 1/2 na main; resto em PR |
+| #106 S3 | Fator MFA (TOTP/WebAuthn) | #152 (na main) | **Pode fechar** a parte TOTP; WebAuthn fica para depois |
+| #145 P1 | Código fixo 123456 | **#198** | PR aberto, CI verde |
+| #146 P2 | `autoComplete=current-password` na demo | **#198** | idem |
+| #100 | `NEXT_PUBLIC_API_MODO=http` em produção | sem PR | Pequeno; fazer junto do #198 |
+| #147 P4/P6 | Alcance das varreduras + `no-console` | **#216** + correção **#228** | Verde |
+| #102 | Exportação aprovada por quem pediu; varredura | **#220** + **#234** (parte 1); #216 (parte 2) | Verde |
+| #148 P5 | R5/R6/R7/R9 antes do 1º dado real | parcial em #220/#211; R7 e R9 sem PR | Aberto |
+| #95 | 7 rotas do fake sem trava de papel | sem PR dedicado | Aberto |
+| #96 | Service worker preso no cache v1 | **#213** + **#232** | #213 com Playwright vermelho, #232 corrige |
+| #97 | `start_url` do manifesto | sem PR | Pequeno |
+| #98 | `useConsulta` mostra dado antigo | sem PR (viável agora com jsdom do #211) | Aberto |
+| #99 | Duplicação no front | sem PR | Limpeza |
+| #101 | Remarcar / fila de espera / atestado | **#211** (item 2); #215 (item 1, na main) | Item 3 sem PR |
+| #167 | Conteúdo clínico COFFITO 414/415 | #193 e #224 (na main), **#229** | Precisa decisão humana (COPM, faixas) |
+| #180 | Leitura por agendamento + versão | #192 (na main), **#158** | Item 1 feito; front no #158 |
+| #235 | Triagem da orquestra (23/11) | — | Registro; manter até esvaziar os itens da §5 dela |
+
+---
+
+## 3. PRs abertos (64), organizados em trilhas
+
+Legenda de CI: ✅ verde · ❌ falhou (o check entre parênteses) · ? não conferido (limite da API).
+
+### Trilha A — Login real (D4) e provisionamento — **uma pilha só, 22 PRs**
+
+Ordem de base → topo (cada um tem como base o anterior):
+
+```
+main
+ └ #155 3a sessão e escolha de clínica .......... ?
+    └ #156 3b-1 convites e fator ................. ?   ← #182 (fator fora do convite) ❌ RLS
+       └ #159 3b-2 troca de senha/recuperação .... ?
+          └ #171 3c produção (rascunho) .......... ?
+             └ #173 fila do 3b ................... ?
+                ├ #174 ABERTURA (rascunho, NÃO MESCLAR) ✅
+                └ #175 fila do #173 .............. ✅
+                   └ #176 ressalvas antigas ...... ✅
+                      └ #177 fila noturna ........ ✅
+                         └ #178 espelho convites .. ✅
+                            └ #179 HKDF (B9) ...... ❌ Trivy
+                               └ #190 anonimização B10 ✅
+                                  └ #195 provisionamento PR1 (B11) ✅
+                                     └ #199 recuperação admin único (B12) ✅
+                                        └ #203 ativação do fundador PR2 ✅
+                                           ├ #204 infra ops (B11/B12) ❌ auditoria deps
+                                           │  └ #240 infra troca do admin ✅
+                                           └ #205 expurgo PR3 ✅
+                                              └ #206 cliente SSM ✅
+                                                 └ #207 papel de provisionamento ✅
+                                                    └ #208 clínica sem fundador ✅
+                                                       └ #238 desenho B13 ✅
+                                                          └ #239 troca do admin único ✅
+                                                             └ #241 aviso no app ✅
+```
+
+**Riscos:** a base (#155) é de 25/11 e a main já andou; cada rebase em cascata custa caro. Migrações 0066–0082 reservadas por esta pilha.
+
+### Trilha B — Agenda do M1 (independentes, base `main`)
+
+| PR | Entrega | Migração | CI |
+|---|---|---|---|
+| #244 | Grade semanal, bloqueios, feriados (HU-AGD-001/003) | 0100 | ❌ Trivy |
+| #243 | Unidades, salas, sala sem conflito (HU-NUC-002, AGD-004) | 0101 | ❌ Trivy |
+| #245 | Lista de espera (HU-AGD-009) | 0102 | ❌ Trivy |
+| #247 | Sessões recorrentes + pacote (HU-AGD-008) | 0103 | ❌ **RLS** + Trivy |
+| #246 | Linha do tempo do paciente (HU-PAC-007) | — | ❌ Trivy |
+| #194 | Conselho e registro do profissional (HU-NUC-015) | 0074–0075 | ❌ Trivy |
+
+Com o #242 na main, só sobra o RLS do #247.
+
+### Trilha C — PRs da orquestra (`agente-nvidia`) e correções empilhadas
+
+| PR base (→ main) | CI | Correção empilhada | CI |
+|---|---|---|---|
+| #227 auditoria da consulta de IA | ❌ k6 + Trivy | #230 injeção ❌ lint/typecheck · #233 veto do Guardião ✅ (inclui #230) | |
+| #220 exportação: MFA do RT | ✅ | #234 aprovação é ato do RT | ✅ |
+| #219 prontuário: MFA em adendo | ✅ | #229 predicado de psicologia | ✅ |
+| #222 CRM: filtro de status | ❌ Playwright | #231 seletor exato | ✅ |
+| #213 PWA: tipos dos testes | ❌ Playwright | #232 manifesto no cache ❌ CodeQL | |
+| #216 varredura / no-console | ✅ | #228 caminhos no Windows | ✅ |
+| #211 fila de espera com erro | ✅ | — | |
+| #218 auditoria de handlers assíncronos | ✅ | — | |
+| #217 / #226 "alterações deixadas sem commit" | ✅ | — | **revisar à mão**: #226 cria `0066` (colide com a Trilha A) |
+| #225 docs: plano terapêutico | ✅ | — | Proposta de produto, depende de decisão |
+
+### Trilha D — Front na API real
+
+| PR | Entrega | CI |
+|---|---|---|
+| #157 | Plano do E4 por fatias (docs) | ? |
+| #158 | Prontuário na API real (S1 do E4) | ? |
+| #197 | Equipe e trilha de acesso na API real | ✅ |
+| #198 | Código de demonstração só no modo fake (fecha #145/#146) | ✅ |
+
+### Trilha E — Infra, dependências e segurança da imagem
+
+| PR | Entrega | CI | Prioridade |
+|---|---|---|---|
+| **#242** | Distroless com libzstd corrigido (CVE) | ✅ | **1º a entrar** — destrava o Trivy de todos |
+| #237 | Dependabot com espera de 14 dias | ✅ | baixa |
+| #210 | Imagem sem peers de teste do better-auth | ❌ Trivy | depois do #242 |
+| #189 | minimatch por override | ❌ Trivy | depois do #242 |
+| #249 | Dependabot: 20 atualizações | ? | depois do #242 |
+| #116 | postgres.js v4 (sai o patch) | ? | já passou das 2 semanas de maturidade; avaliar |
+
+### Trilha F — Só documentação
+
+| PR | Conteúdo | Sugestão |
+|---|---|---|
+| #55 | Relatório final da Engenharia, rodada 8 | Fechar (envelhecido) ou mesclar como histórico |
+| #104 | Estado verificado dos itens de produção | Mesclar, depois atualizar |
+| #143 | Regras de anomalia numa fonte só (teste) | Conferir CI e mesclar |
+| #153 / #154 | Recusa por MFA na trilha; trava de logs | Conferir CI e mesclar (antigos, base main) |
+
+---
+
+## 4. Problemas estruturais que travam a continuação
+
+1. **WIP alto demais.** 64 PRs abertos para 2 sócios + orquestra. A main exige branch atualizada: cada merge desatualiza todos os outros.
+2. **Pilhas profundas.** 22 PRs em cadeia na Trilha A. Um ajuste no #155 obriga a rebasear os 21 de cima.
+3. **Numeração de migração sem dono.** O `migrate.mjs` aceita fora de ordem, mas dois arquivos `0066_*` diferentes vão confundir a leitura e o `schema_migrations`.
+4. **Documento de estado desatualizado.** `fila.md` (05/11) e `CONTEXTO.md` (03/11) não mostram a D4 implementada, a orquestra `agente-nvidia`, nem as trilhas B/C.
+5. **Check do Trivy instável por CVE de terceiros.** Todo CVE novo na base distroless deixa todos os PRs vermelhos ao mesmo tempo.
+6. **Revisores automáticos sem veredito** (limite de uso) já contaram como reprovação (#235). Foi corrigido no script, mas ainda não existe a trava "algo que existia na main sumiu".
+7. **Bloqueios externos sem dono:** conta AWS aplicada, BSP do WhatsApp, PSP de Pix, advogado (D8), DPO.
+
+---
+
+## 5. Plano de continuação — Fase 0: esvaziar a fila (1–2 semanas)
+
+> **Regra durante a Fase 0:** nenhum PR novo de feature. Só merge, correção de CI e atualização de documento.
+
+**Passo 1 — Destravar o CI (dia 1)**
+1. Mesclar **#242** (CVE da distroless).
+2. Pedir `update-branch` dos PRs com base `main` e confirmar que o Trivy volta a ficar verde.
+
+**Passo 2 — Reservar a numeração de migrações (dia 1)** ✅ feito em [`migracoes-reservadas.md`](../04-arquitetura/migracoes-reservadas.md), conferido branch a branch. Única colisão: a `0066` do #226, que deve ser renumerada para a faixa 0083–0099.
+
+**Passo 3 — PRs pequenos e verdes, base `main` (dias 2–3)**
+Ordem sugerida, um por vez (cada merge pede `update-branch` do próximo):
+`#198` → `#216`+`#228` → `#220`+`#234` → `#219`+`#229` → `#211` → `#218` → `#222`+`#231` → `#213`+`#232` → `#197` → `#153` → `#154` → `#143`.
+Para os pares "base + correção": mesclar a correção na branch base primeiro e depois a base na main.
+
+**Passo 4 — Agenda do M1 (dias 3–5)**
+`#244` (0100) → `#243` (0101) → `#245` (0102) → `#247` (0103, depois de corrigir o RLS) → `#246`. Depois `#194` renumerado.
+
+**Passo 5 — Pilha do login (semana 2)**
+- Juntar a pilha em **no máximo 3 PRs de integração**, como já foi feito no #73 e no #86:
+  1. **3a + 3b + 3c sem a abertura** (#155 → #179),
+  2. **Provisionamento e admin único** (#190 → #241, incluindo #204/#240),
+  3. **#174 abertura** — continua desligado até o checklist B1–B8 e o parecer final do Guardião.
+- Rodar o ensaio local de merge completo (como em 25/10 e 27/10) antes de cada integração.
+
+**Passo 6 — Revisar à mão e decidir (paralelo)**
+- #217 e #226 (alterações "deixadas sem commit"): aproveitar o que serve, fechar o resto.
+- #227/#230/#233: mesclar #233 (já inclui #230) na branch do #227, corrigir o k6, depois a main.
+- #55, #104, #157, #225: mesclar ou fechar.
+- Dependências: #249 e #210/#189 depois do #242; decidir o #116 (postgres v4).
+
+**Passo 7 — Atualizar o estado (fim da Fase 0)**
+- `fila.md` reescrito só com o que está **em andamento** e **livre** (mover o histórico das rodadas 9–30 para `docs/relatorios/`).
+- `CONTEXTO.md` e `RELATORIO-GERAL.md` até 12/2026.
+- Fechar issues resolvidas: #106 (TOTP), #145, #146, #147, #96, #102, #180 depois dos merges.
+
+**Critério de saída da Fase 0:** ≤ 10 PRs abertos, nenhuma pilha com mais de 3 níveis, `main` verde, documentos de estado atualizados.
+
+---
+
+## 6. Fase 1 — Fechar o Marco M1 (núcleo clínico) e o Gate LGPD
+
+O roadmap põe o M1 nas semanas 7–14 do MVP (nov/2026 → jun/2027). Pelo código, **o M0 está praticamente feito, e o M1 está em uns 60–70%** [ESTIMATIVA].
+
+### 6.1 Falta de backend para o M1
+
+| História | O que falta | Evidência |
+|---|---|---|
+| HU-NUC-012/013/014 | Login real em produção (Trilha A + checklist B1–B8) | #174 em rascunho |
+| HU-NUC-002, AGD-001/003/004/008/009 | Mesclar a Trilha B | §3 |
+| HU-AGD-007 / AGD-012 | Encaixe e atendimento simultâneo/em grupo | conferir; pouca ocorrência no código |
+| HU-PRO-001/003 | Editor e versionamento de modelos pela clínica | modelos hoje vêm do código |
+| HU-PRO-008 / HU-NUC-005 / HU-PAC-006 | **Armazenamento de arquivos** (anexos clínicos e administrativos) | nenhum uso de S3/presign na API |
+| HU-PRO-021 | Plano de sessões com metas | proposta no #225, precisa de decisão |
+| HU-PRO-022/023 | Escalas com faixa (COPM, goniometria, Barthel) | #167, decisão humana |
+| HU-PAC-003 | Deduplicação e mesclagem reversível | conferir |
+| HU-LGP-002 / HU-LGP-005 | Termos versionados com reaceite; consentimentos granulares | conferir cobertura |
+| HU-NUC-010 | Feature flags | nenhuma ocorrência |
+| EXP (G2) | Rota HTTP da exportação total, com MFA 5 min e aprovação do RT | fila.md, R12 do #123 |
+
+### 6.2 Falta de front para o M1
+- Seguir o plano do **#157**: ligar, por fatia, os 34 métodos que ainda vêm do fake. Começar por prontuário (#158), equipe (#197), agenda nova (grade, salas, espera, recorrência).
+- **Remover** as telas de acesso simuladas quando a D4 abrir (#145), não adaptá-las.
+- Issues pequenas do front: #95, #97, #98, #99, #100, #101 (item 3), #148 (R7/R9).
+
+### 6.3 Gate LGPD (libera dado real)
+- RIPD do produto aprovado (HU-LGP-007), plano de incidente testado, **pentest externo do núcleo** (depende da D13).
+- Staging aplicado na AWS + provas K-c3/K-c5 (runbook do primeiro dia).
+- Itens "bloqueia produção" da fila: IP nos logs do ALB (Marco Civil), `HTTP_TRUST_PROXY_HOPS`, R10 do importador, CSRF com cookie real.
+
+---
+
+## 7. Depois do M1 (M2–M4), em uma tabela
+
+| Marco | Depende primeiro de | Estado no código |
+|---|---|---|
+| M2 WhatsApp first | **Conta Meta/BSP** + templates aprovados | Lembretes com provedor falso prontos |
+| M3 Documentos e escriba | **D3** (LLM no Brasil), PSC ICP-Brasil, golden sets revisados por clínicos | Interface de IA + fake; golden sets sintéticos |
+| M4 Receber e lançar | **D5** (Pix), agregador NFS-e, billing da plataforma, rota G2 | Financeiro interno pronto; `billing`/`prescriptions` vazios |
+
+---
+
+## 8. Decisões que só os sócios podem tomar (ordem de urgência)
+
+1. **D13** orçamento de infra + pentest → destrava staging na AWS e o Gate LGPD.
+2. **D8** advogado + **DPO** → destrava RIPD, DPA, perguntas jurídicas abertas (1.11, 1.15).
+3. **D1/D2** nicho e preço → entrevistas com clínicas (kit pronto em `docs/01-mercado/kit-entrevistas/`).
+4. **D3** provedor de LLM → destrava M3.
+5. **D5** Pix e contratação do **BSP do WhatsApp** → destravam M2/M4 (prazo externo longo: começar já).
+6. Decisões de produto da #235 §5: TO e fisio compartilham modelos? Rascunho congelado na versão? COPM e faixas da #167.
+7. **Limite de WIP** da orquestra (sugestão: no máximo 10 PRs abertos e pilhas de até 3 níveis).
+
+---
+
+## 9. Regras de trabalho propostas a partir de agora
+
+1. **Limite de WIP:** a orquestra só abre PR novo quando houver menos de 10 abertos.
+2. **Pilha máxima de 3.** Acima disso, abrir um PR de integração (padrão #73/#86).
+3. **Migração só com número reservado** em `migracoes-reservadas.md`.
+4. **Um documento de estado vivo:** `fila.md` com só "em andamento" e "livre"; histórico vai para `docs/relatorios/`.
+5. **CVE da imagem base** vira PR automático e prioritário (o #242 é o modelo), e o Trivy não bloqueia PR que não toca `apps/api`.
+6. **Trava anti-regressão** na orquestra: reprovar PR que remove rota, export ou tela que existe na main sem a tarefa pedir (#235 §7).
+7. Toda issue nova aponta para o épico/HU do `backlog-mvp.md`, para medir o avanço do M1 por história, e não por PR.
