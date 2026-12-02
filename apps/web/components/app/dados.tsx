@@ -139,13 +139,29 @@ export function aoRecarregar<T>(atual: EstadoConsulta<T>, mesmaPergunta: boolean
   return atual.estado === 'pronto' && mesmaPergunta ? atual : { estado: 'carregando' };
 }
 
+/** O que identifica uma pergunta: os filtros (deps) e QUEM pergunta (a instância da API). */
+export interface ChavePergunta {
+  pergunta: string;
+  api: unknown;
+}
+
+/**
+ * "Mesma pergunta" exige os mesmos filtros E a mesma API. Trocar de sessão, de clínica ou de papel troca a
+ * instância da API: a resposta anterior é de outra pessoa ou de outra clínica e não pode ficar na tela
+ * enquanto a nova não chega (R9 do parecer do #103, issue #148). Só `versao` (atualizar em segundo plano)
+ * continua sendo a mesma pergunta.
+ */
+export function ehMesmaPergunta(anterior: ChavePergunta, atual: ChavePergunta): boolean {
+  return anterior.pergunta === atual.pergunta && anterior.api === atual.api;
+}
+
 /** Carrega dados com os estados de tela (carregando, erro com "Tentar de novo", pronto). */
 export function useConsulta<T>(carregar: (api: ApiClinica) => Promise<T>, deps: unknown[] = []): EstadoConsulta<T> {
   const { api, versao } = useDados();
   const [tentativa, setTentativa] = useState(0);
   const [estado, setEstado] = useState<EstadoConsulta<T>>({ estado: 'carregando' });
   const pergunta = JSON.stringify(deps);
-  const perguntaAnterior = useRef(pergunta);
+  const chaveAnterior = useRef<ChavePergunta>({ pergunta, api });
   const carregarRef = useRef(carregar);
   // Atualiza o ref DEPOIS do render (escrever em ref durante o render é impuro e quebra em render
   // concorrente). Sem deps: roda a cada commit, antes do efeito abaixo, que lê sempre o `carregar` mais novo.
@@ -154,8 +170,9 @@ export function useConsulta<T>(carregar: (api: ApiClinica) => Promise<T>, deps: 
   });
   useEffect(() => {
     let vivo = true;
-    const mesmaPergunta = perguntaAnterior.current === pergunta;
-    perguntaAnterior.current = pergunta;
+    const chave: ChavePergunta = { pergunta, api };
+    const mesmaPergunta = ehMesmaPergunta(chaveAnterior.current, chave);
+    chaveAnterior.current = chave;
     setEstado((e) => aoRecarregar(e, mesmaPergunta));
     carregarRef.current(api)
       .then((dados) => vivo && setEstado({ estado: 'pronto', dados }))
