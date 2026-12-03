@@ -12,7 +12,7 @@
 # ---------------------------------------------------------------------------------------------
 # Estágio 1: build (Node 22 LTS, Debian trixie slim) — compila shared + API e isola só a API.
 # ---------------------------------------------------------------------------------------------
-FROM node:22-trixie-slim@sha256:68c76cfad89921b927eae28ba21407475e29d0ce450afcdbe70c1532db042b64 AS build
+FROM node:22-trixie-slim@sha256:f0960f8dc047f358e3fb428f36ccba21732194fa5f0cac849f401e63e62fb9e6 AS build
 
 ENV PNPM_HOME=/pnpm \
     PATH=/pnpm:$PATH \
