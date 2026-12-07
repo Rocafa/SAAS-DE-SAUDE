@@ -59,6 +59,15 @@ let pacA2: string;
 let pacB1: string;
 let pacMenor: string;
 const ag = { a1x: '', a1y: '', a1z: '', a2: '', b1: '' };
+
+/**
+ * Roda o job `portal-titular-menor` só nas clínicas desta suíte. `JobsService.executar` varre todas as clínicas
+ * do banco e corria com o jobs.rls (que conta 2 linhas de trilha por clínica): mesma convenção do `novoExecutor`.
+ */
+function rodarTitularMenor() {
+  const jobs = api.app.get(JobsService);
+  return jobs.novoExecutor({ jobs: jobs.jobs, listarClinicas: () => Promise.resolve([clinicaA, clinicaB]) }).executar('portal-titular-menor');
+}
 let reciboA1: string;
 let reciboA2: string;
 const DETALHE = 'Pedido ficticio de acesso QZX8801';
@@ -1580,8 +1589,7 @@ describe('R3 do #68 (0050): titular que passa a constar menor perde o acesso', (
     }, adminA.userId);
     expect(await vinculo(conta.vinculoId)).toMatchObject({ revokedAt: null });
 
-    const jobs = api.app.get(JobsService);
-    expect(await jobs.executar('portal-titular-menor')).toMatchObject({ job: 'portal-titular-menor', situacao: 'ok', clinicasComFalha: 0 });
+    expect(await rodarTitularMenor()).toMatchObject({ job: 'portal-titular-menor', situacao: 'ok', clinicasComFalha: 0 });
     expect(await vinculo(conta.vinculoId)).toMatchObject({ revokeReason: 'titular_menor_de_idade', revokedBy: SISTEMA });
     expect(await convite(pendente.id)).toMatchObject({ revokedBy: SISTEMA });
     expect((await api.http().get('/portal/consultas').set(cab(conta))).body).toMatchObject({ statusCode: 403, codigo: 'vinculo_inativo' });
@@ -1601,7 +1609,7 @@ describe('R3 do #68 (0050): titular que passa a constar menor perde o acesso', (
     expect(run[0]?.metadata).toMatchObject({ status: 'ok', titularesRevogados: 1, convitesEncerrados: 1, pacientes: 1, ilegiveis: 0, alarme: false });
     expect(JSON.stringify(run[0]?.metadata)).not.toContain(pac);
     // De novo: nada muda.
-    await jobs.executar('portal-titular-menor');
+    await rodarTitularMenor();
     expect((await trilha(pac)).length).toBe(2);
     expect(await avisos(pac)).toHaveLength(2);
   });
@@ -1616,7 +1624,7 @@ describe('R3 do #68 (0050): titular que passa a constar menor perde o acesso', (
     await api.http().post(`/pacientes/${emanc}/responsaveis/emancipacao`).set(cab(adminA)).send({ data: hojeNaClinica(), documento: 'Escritura ficticia 050' }).expect(200);
     const contaEmanc = await contaDe(adminA, emanc);
     await api.http().patch(`/pacientes/${emanc}`).set(cab(adminA)).send({ nascimento: nascidoHa(15), documentoConferido: true }).expect(200);
-    await api.app.get(JobsService).executar('portal-titular-menor');
+    await rodarTitularMenor();
     for (const [pac, conta] of [[adulto, contaAdulto], [emanc, contaEmanc]] as const) {
       expect(await vinculo(conta.vinculoId)).toMatchObject({ revokedAt: null, revokeReason: null });
       await api.http().get('/portal/consultas').set(cab(conta)).expect(200);
@@ -1681,8 +1689,7 @@ describe('R3 do #68 (0050): titular que passa a constar menor perde o acesso', (
       }, adminA.userId);
     await trocarNascimento(randomUUID(), nascidoHa(15));
     try {
-      const jobs = api.app.get(JobsService);
-      await jobs.executar('portal-titular-menor');
+      await rodarTitularMenor();
       const run = await withTenant(api.db.db, clinicaA, (tx) => tx.select().from(auditLog).where(and(eq(auditLog.scope, 'jobs'), sql`${auditLog.metadata}->>'job' = 'portal-titular-menor'`)).orderBy(sql`seq desc`).limit(1), adminA.userId);
       expect(run[0]?.metadata).toMatchObject({ ilegiveis: 1, alarme: true, titularesRevogados: 0, convitesEncerrados: 0, pacientes: 0 });
       expect(JSON.stringify(run[0]?.metadata)).not.toContain(pac);
