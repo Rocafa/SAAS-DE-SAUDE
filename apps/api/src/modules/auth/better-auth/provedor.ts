@@ -6,21 +6,32 @@
  * (clínica ativa, MFA e impressão dos perfis) → perfis SÓ de `clinic_members` (R6) → `mfaEm` só vale se os perfis não
  * mudaram desde o MFA (`perfis_no_mfa`, R13). A clínica nunca vem do cliente (regra 1).
  */
-import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import type { TenantId, UserId } from '@plataforma/shared';
 import { AuditAction } from '@plataforma/shared';
-import { and, desc, eq, gt, inArray, isNull, lt, sql } from 'drizzle-orm';
+import { and, desc, eq, gt, inArray, isNull, lt, ne, or, sql } from 'drizzle-orm';
 
 import { fromNodeHeaders } from 'better-auth/node';
 import { clinicMembers, tenants } from '../../../db/schema';
 import { canRead, EXIT_WINDOW_DAYS } from '../../exports/access-policy';
-import { EMAIL_DESCARTADO } from '../convites-retencao';
-import { conta, doisFatores, recuperacao, sessao, usuario, verificacao, vinculo, conviteAceito } from '../../../db/identidade';
+import { ativacaoDoFundador, conta, doisFatores, recuperacao, sessao, trocaDoAdmin, usuario, verificacao, vinculo } from '../../../db/identidade';
+import {
+  aoLoginCompletoDaConta,
+  concluirTrocaDoAdmin,
+  concluirTrocasPendentes,
+  contestarTrocaDoAdmin,
+  expurgarTrocasAntigas,
+  trocaEmJanelaDaSessao,
+  type TrocaEmJanela,
+} from './troca-do-admin-na-api';
 import { withTenant, type Database } from '../../../db/tenant-transaction';
 import { registrarEventoDeSeguranca, registrarNoMaximoUmaVez } from '../../../security/log-de-seguranca';
 import { recordAudit, SYSTEM_ACTOR_ID } from '../../audit/audit-log';
 import { avisarAdminsDeAnomalia } from '../../records/avisos';
-import type { ResultadoDaRecuperacao, TipoDeRecuperacao, ProvedorDeRecuperacao } from '../auth-context';
+import type { ProvedorDeAtivacao, ProvedorDeTrocaDoAdmin, ResultadoDaAtivacao, ResultadoDaRecuperacao, TipoDeRecuperacao, ProvedorDeRecuperacao } from '../auth-context';
+import { hmacDoEmail } from '../convites';
+import { EMAIL_DESCARTADO } from '../convites-retencao';
+import { chaveDeHmac } from '../../../security/rate-limit-store';
 import type { AuthContext, AuthProvider, ClinicaDaPessoa, ProvedorDeConvite, ProvedorDeCredencial, ProvedorDePessoa, RequisicaoParaSessao, SessaoDePessoa, SessaoListada } from '../auth-context';
 import { PERFIS, type Perfil } from '../perfis';
 import { PRAZO_ABSOLUTO_MS, type Autenticacao } from './instancia';
@@ -28,6 +39,8 @@ import { gerarHashDeSenha } from './senha';
 import type { ConferirSenhaVazada } from './senha-vazada';
 import type { RateLimitStore } from '../../../security/rate-limit-store';
 import { chaveDoBloqueio } from './chaves-do-bloqueio';
+import { fundadorAtivadoNaTrilha } from './provisionamento';
+import { anonimizarContaDoTitular, type PedidoDeAnonimizacao, type ResultadoDaAnonimizacao } from './anonimizacao';
 import { symmetricDecrypt, type SecretConfig } from 'better-auth/crypto';
 import { totpConfere } from './totp';
 import { conferirSenha } from './senha';
@@ -63,6 +76,23 @@ export interface DependenciasDoProvedor {
   readonly bloqueio?: { readonly store: RateLimitStore; readonly chaveHmac: Uint8Array };
   /** BETTER_AUTH_SECRET: decifra o segredo do TOTP na recuperação de senha (a pessoa tem o código, não a senha). */
   readonly segredoDaInstancia?: string | SecretConfig;
+  /** Chave do HMAC do e-mail da ativação do fundador (A1 do #195); padrão: `chaveDeHmac('ativacao-email')`. */
+  readonly chaveDoEmailDaAtivacao?: Uint8Array;
+}
+
+/** R4 do parecer de 16/11/2026 (B11): na 5ª conferência de e-mail errada, o token de ativação deixa de valer. */
+export const TETO_DE_FALHAS_DA_ATIVACAO = 5;
+const TOKEN_DE_ATIVACAO = /^[A-Za-z0-9_-]{43}$/;
+const EMAIL_DA_ATIVACAO = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+/** A conta da ativação não é o fundador admin ativo da clínica do token: desfaz tudo e responde o mesmo 404. */
+class FundadorNaoConfere extends Error {}
+
+function ehViolacaoDeUnicidade(err: unknown): boolean {
+  for (let e: unknown = err, i = 0; e && i < 5; e = (e as { cause?: unknown }).cause, i++) {
+    if ((e as { code?: unknown }).code === '23505') return true;
+  }
+  return false;
 }
 
 /** R10 do código do 3b-2: recuperações emitidas por admin por dia. */
@@ -71,7 +101,7 @@ export const TETO_DIARIO_DE_RECUPERACOES = 10;
 /** R8: a sessão aberta no aceite só serve ao cadastro do TOTP, por no máximo 15 min. */
 export const PRAZO_DO_CADASTRO_PENDENTE_MS = 15 * 60 * 1000;
 
-export class BetterAuthProvider implements AuthProvider, ProvedorDePessoa, ProvedorDeConvite, ProvedorDeCredencial, ProvedorDeRecuperacao {
+export class BetterAuthProvider implements AuthProvider, ProvedorDePessoa, ProvedorDeConvite, ProvedorDeCredencial, ProvedorDeRecuperacao, ProvedorDeAtivacao, ProvedorDeTrocaDoAdmin {
   readonly tipo = 'better-auth';
   private readonly agora: () => Date;
 
@@ -191,6 +221,13 @@ export class BetterAuthProvider implements AuthProvider, ProvedorDePessoa, Prove
    * ser escolhida só dentro da janela de saída (portabilidade); fora dela some da lista e da escolha.
    */
   private async clinicaLiberada(id: string, userId: string): Promise<{ nome: string } | null> {
+    // C1 do parecer do #195: o fundador com conta existente já é admin desde o provisionamento, mas só entra na clínica
+    // DEPOIS de ativar (token + conferência do e-mail). Ativação ainda não usada = clínica fora da lista e da escolha.
+    const [pendente] = await this.d.dbAuth
+      .select({ id: ativacaoDoFundador.id })
+      .from(ativacaoDoFundador)
+      .where(and(eq(ativacaoDoFundador.clinicaId, id), eq(ativacaoDoFundador.usuarioId, userId), isNull(ativacaoDoFundador.usadoEm)));
+    if (pendente) return null;
     const [t] = await withTenant(
       this.d.dbClinica,
       id as TenantId,
@@ -274,7 +311,21 @@ export class BetterAuthProvider implements AuthProvider, ProvedorDePessoa, Prove
    * Expurgo diário do schema identidade (job `identidade-expurgo`): sessões vencidas, tokens de uso único vencidos há
    * mais de 24 h e cadastros de TOTP não concluídos há mais de 24 h. Devolve só contagens.
    */
-  async expurgarComoSistema(): Promise<{ sessoes: number; verificacoes: number; cadastrosNaoConcluidos: number; recuperacoes: number; credenciaisDeInativas: number; contasSemVinculo: number; contasReativadas: number }> {
+  async expurgarComoSistema(): Promise<{
+    sessoes: number;
+    verificacoes: number;
+    cadastrosNaoConcluidos: number;
+    recuperacoes: number;
+    credenciaisDeInativas: number;
+    expurgosSemTrilha: number;
+    contasSemVinculo: number;
+    contasReativadas: number;
+    ativacoesExpurgadas: number;
+    ativacoesRetidas: number;
+    ativacoesSemLeituraDaTrilha: number;
+    trocasConcluidas: number;
+    trocasExpurgadas: number;
+  }> {
     const agora = this.agora();
     const umDia = new Date(agora.getTime() - 24 * 60 * 60 * 1000);
     const sessoes = await this.d.dbAuth.delete(sessao).where(lt(sessao.expiresAt, agora)).returning({ id: sessao.id });
@@ -283,9 +334,14 @@ export class BetterAuthProvider implements AuthProvider, ProvedorDePessoa, Prove
       .delete(doisFatores)
       .where(and(eq(doisFatores.verified, false), lt(doisFatores.criadoEm, umDia)))
       .returning({ id: doisFatores.id });
-    // R7 do código do 3b-2: token de recuperação vencido há mais de 30 dias.
+    // R7 do código do 3b-2: token de recuperação vencido há mais de 30 dias. B12 (0077): o do suporte fica 13 meses, porque
+    // o teto por pessoa (2 em 12 meses) conta essas linhas.
     const trintaDias = new Date(agora.getTime() - 30 * 24 * 60 * 60 * 1000);
-    const recuperacoes = await this.d.dbAuth.delete(recuperacao).where(lt(recuperacao.expiraEm, trintaDias)).returning({ id: recuperacao.id });
+    const trezeMeses = new Date(agora.getTime() - 395 * 24 * 60 * 60 * 1000);
+    const recuperacoes = await this.d.dbAuth
+      .delete(recuperacao)
+      .where(and(lt(recuperacao.expiraEm, trintaDias), or(eq(recuperacao.origem, 'admin'), lt(recuperacao.expiraEm, trezeMeses))))
+      .returning({ id: recuperacao.id });
     // Ressalva 4 do parecer do 3c (RIPD-identidade §3): conta desligada há mais de 90 dias perde senha e TOTP e LIBERA o
     // e-mail; o id fica, preso ao histórico clínico (R18). B2 do veto do #173: a conta antiga nunca é reaproveitada; quem
     // volta recebe conta nova pelo convite. B1: tudo numa transação por conta, com o fator desmarcado.
@@ -302,7 +358,11 @@ export class BetterAuthProvider implements AuthProvider, ProvedorDePessoa, Prove
       const desligou = await this.d.dbAuth.transaction(async (tx) => {
         const r = await tx
           .update(usuario)
-          .set({ ativo: false, inativaPor: 'sem_vinculo' })
+          // B13 (R5): a conta com troca concluída vira `substituida`, nunca `sem_vinculo` (que a concessão reativaria).
+          .set({
+            ativo: false,
+            inativaPor: sql`case when exists (select 1 from identidade.troca_do_admin t where t.usuario_antigo = ${id}::uuid and t.estado = 'concluida') then 'substituida' else 'sem_vinculo' end`,
+          })
           .where(and(eq(usuario.id, id), eq(usuario.ativo, true), sql`not exists (select 1 from identidade.vinculo v where v.usuario_id = ${usuario.id})`))
           .returning({ id: usuario.id });
         if (r.length === 0) return false;
@@ -331,17 +391,19 @@ export class BetterAuthProvider implements AuthProvider, ProvedorDePessoa, Prove
     for (const { id } of reativadas) registrarEventoDeSeguranca('CONTA_REATIVADA_COM_VINCULO', { motivo: 'conta_com_vinculo', userId: id });
     const noventaDias = new Date(agora.getTime() - 90 * 24 * 60 * 60 * 1000);
     const inativas = await this.d.dbAuth
-      .select({ id: usuario.id })
+      .select({ id: usuario.id, clinicaDeOrigem: usuario.clinicaDeOrigem })
       .from(usuario)
       .where(
         and(
           eq(usuario.ativo, false),
-          eq(usuario.inativaPor, 'sem_vinculo'),
+          // B13 (R5): a substituída também passa pelo expurgo em 90 dias (senha, TOTP, e-mail e nome).
+          inArray(usuario.inativaPor, ['sem_vinculo', 'substituida']),
           lt(usuario.inativaDesde, noventaDias),
         ),
       );
     let credenciaisDeInativas = 0;
-    for (const { id } of inativas) {
+    let expurgosSemTrilha = 0;
+    for (const { id, clinicaDeOrigem } of inativas) {
       const expurgou = await this.d.dbAuth.transaction(async (tx) => {
         // Ressalvas 7 e 8 da reconferência do #173: a marca 'expurgada' recusa nova concessão (0072) e o nome sai junto com
         // o e-mail (art. 16); a autoria clínica está em `professionals` da clínica. F1 do #175: a marca vai PRIMEIRO, com a
@@ -350,7 +412,7 @@ export class BetterAuthProvider implements AuthProvider, ProvedorDePessoa, Prove
           .update(usuario)
           .set({ twoFactorEnabled: false, email: `desligada-${id}@desligada.invalid`, name: 'Conta desligada', image: null, inativaPor: 'expurgada' })
           // G1 do #176: nunca expurgar quem tem vínculo (conta inativa por corrida com uma concessão).
-          .where(and(eq(usuario.id, id), eq(usuario.ativo, false), eq(usuario.inativaPor, 'sem_vinculo'), sql`not exists (select 1 from identidade.vinculo v where v.usuario_id = ${usuario.id})`))
+          .where(and(eq(usuario.id, id), eq(usuario.ativo, false), inArray(usuario.inativaPor, ['sem_vinculo', 'substituida']), sql`not exists (select 1 from identidade.vinculo v where v.usuario_id = ${usuario.id})`))
           .returning({ id: usuario.id });
         if (marcada.length === 0) return false;
         await tx.update(conta).set({ password: null }).where(and(eq(conta.userId, id), eq(conta.providerId, 'credential')));
@@ -359,17 +421,109 @@ export class BetterAuthProvider implements AuthProvider, ProvedorDePessoa, Prove
         await tx.update(recuperacao).set({ usadoEm: new Date() }).where(and(eq(recuperacao.usuarioId, id), isNull(recuperacao.usadoEm)));
         return true;
       });
-      if (expurgou) credenciaisDeInativas += 1;
+      if (!expurgou) continue;
+      credenciaisDeInativas += 1;
+      // Parecer do #173: este passo apaga dado pessoal (senha, TOTP, nome e e-mail) e devolvia só a contagem — nada na
+      // trilha, e o art. 37 da LGPD pede a prova. A linha vai na clínica de ORIGEM da conta (0067): é a clínica que a
+      // cadastrou, e a essa altura a conta não tem vínculo nenhum para onde apontar. Conta anterior à 0067 não tem
+      // clínica de origem; aí não existe trilha de clínica possível e sobra o evento de segurança.
+      //
+      // De propósito NÃO é fail-closed: segurar o expurgo guardaria dado pessoal além do prazo, que é a violação maior.
+      // A falha vira `TRILHA_NAO_GRAVADA` (crítico, alarme imediato), como no `anonimizarConta`, e sai contada.
+      const trilhado = clinicaDeOrigem
+        ? await withTenant(this.d.dbClinica, clinicaDeOrigem as TenantId, (tx) =>
+            recordAudit(tx, { tenantId: clinicaDeOrigem as TenantId, userId: SYSTEM_ACTOR_ID, roles: [] }, {
+              action: AuditAction.Update,
+              scope: 'identidade.conta',
+              metadata: { op: 'account_credentials_purged', user_id: id },
+            }),
+          )
+            .then(() => true)
+            .catch(() => false)
+        : false;
+      if (!trilhado) {
+        expurgosSemTrilha += 1;
+        registrarNoMaximoUmaVez(`expurgo-credencial:${id}`, 60_000, 'TRILHA_NAO_GRAVADA', { userId: id, motivo: 'expurgo_de_credencial' });
+      }
     }
+    if (expurgosSemTrilha > 0) registrarEventoDeSeguranca('TRILHA_NAO_GRAVADA', { motivo: 'expurgo_de_credencial', contagem: expurgosSemTrilha });
+    const ativacoes = await this.expurgarAtivacoesDoFundador(agora, trintaDias);
     return {
       sessoes: sessoes.length,
       verificacoes: verificacoes.length,
       cadastrosNaoConcluidos: cadastros.length,
       recuperacoes: recuperacoes.length,
       credenciaisDeInativas,
+      expurgosSemTrilha,
       contasSemVinculo: semVinculo.length,
       contasReativadas: reativadas.length,
+      ...ativacoes,
+      // B13 (R1): a conclusão que falhou na confirmação do TOTP é refeita aqui; a troca encerrada sai em 13 meses.
+      trocasConcluidas: await concluirTrocasPendentes({ dbAuth: this.d.dbAuth, dbClinica: this.d.dbClinica }),
+      trocasExpurgadas: await expurgarTrocasAntigas({ dbAuth: this.d.dbAuth, dbClinica: this.d.dbClinica }),
     };
+  }
+
+  /**
+   * Linhas de ativação do fundador (B11, PR 3; R6 do desenho; A2 do parecer de 17/11 sobre o #203; 0079).
+   *
+   * - Vencida e não usada: o HMAC do e-mail é zerado já no vencimento (R6); o token não serve mais para nada.
+   * - Usada há mais de 30 dias: apagada.
+   * - Não usada, vencida ou bloqueada há mais de 30 dias: apagada SÓ se a clínica tem `founder_activated` na trilha.
+   *   Sem essa prova a linha fica: é a pendência (`usado_em IS NULL`) que mantém a clínica fora da lista e da escolha
+   *   do fundador com conta existente (C1 do #195); apagá-la daria a clínica a quem nunca ativou. A bloqueada não tem
+   *   data própria; vence no máximo 72 h depois de emitida, então `expira_em` serve de marco para as duas.
+   * - Leitura da trilha que falha: a linha fica (falha fechada), sai `TRILHA_NAO_LIDA` e a próxima rodada tenta de novo.
+   */
+  private async expurgarAtivacoesDoFundador(
+    agora: Date,
+    trintaDias: Date,
+  ): Promise<{ ativacoesExpurgadas: number; ativacoesRetidas: number; ativacoesSemLeituraDaTrilha: number }> {
+    const vencidas = await this.d.dbAuth
+      .update(ativacaoDoFundador)
+      .set({ emailHmac: EMAIL_DESCARTADO })
+      // B13: o token vencido da troca guarda o HMAC até a única reemissão ou o encerramento da troca, que o zeram.
+      .where(
+        and(
+          isNull(ativacaoDoFundador.usadoEm),
+          lt(ativacaoDoFundador.expiraEm, agora),
+          ne(ativacaoDoFundador.emailHmac, EMAIL_DESCARTADO),
+          eq(ativacaoDoFundador.origem, 'provisionamento'),
+        ),
+      )
+      .returning({ id: ativacaoDoFundador.id, clinicaId: ativacaoDoFundador.clinicaId });
+    // Uma vez por linha (o filtro do HMAC não repete); a bloqueada já saiu como ATIVACAO_BLOQUEADA com o HMAC zerado.
+    for (const v of vencidas) registrarEventoDeSeguranca('ATIVACAO_VENCIDA', { tenantId: v.clinicaId, pedido: v.id });
+    const usadas = await this.d.dbAuth
+      .delete(ativacaoDoFundador)
+      .where(lt(ativacaoDoFundador.usadoEm, trintaDias))
+      .returning({ id: ativacaoDoFundador.id });
+    const pendentes = await this.d.dbAuth
+      .select({ id: ativacaoDoFundador.id, clinicaId: ativacaoDoFundador.clinicaId, origem: ativacaoDoFundador.origem })
+      .from(ativacaoDoFundador)
+      .where(and(isNull(ativacaoDoFundador.usadoEm), lt(ativacaoDoFundador.expiraEm, trintaDias)));
+    let expurgadas = usadas.length;
+    let retidas = 0;
+    let semLeitura = 0;
+    for (const { id, clinicaId, origem } of pendentes) {
+      // B13 (seção 12): a exceção A2 não vale para o token da troca; ele sai em 30 dias como qualquer outro.
+      const ativada = origem === 'troca' ? true : await fundadorAtivadoNaTrilha(this.d.dbClinica, clinicaId as TenantId).catch(() => null);
+      if (ativada === null) {
+        // R2 do parecer do #205: a retenção por falha de leitura não pode se confundir com a da clínica nunca ativada.
+        semLeitura += 1;
+        registrarEventoDeSeguranca('TRILHA_NAO_LIDA', { motivo: 'expurgo_da_ativacao', tenantId: clinicaId, pedido: id });
+      }
+      if (!ativada) {
+        retidas += 1;
+        continue;
+      }
+      const apagada = await this.d.dbAuth
+        .delete(ativacaoDoFundador)
+        .where(and(eq(ativacaoDoFundador.id, id), isNull(ativacaoDoFundador.usadoEm), lt(ativacaoDoFundador.expiraEm, trintaDias)))
+        .returning({ id: ativacaoDoFundador.id });
+      expurgadas += apagada.length;
+    }
+    return { ativacoesExpurgadas: expurgadas, ativacoesRetidas: retidas, ativacoesSemLeituraDaTrilha: semLeitura };
   }
 
   async trocarSenhaDaPessoa(e: {
@@ -488,11 +642,13 @@ export class BetterAuthProvider implements AuthProvider, ProvedorDePessoa, Prove
       .select()
       .from(recuperacao)
       .where(and(eq(recuperacao.tokenHash, hash), isNull(recuperacao.usadoEm), gt(recuperacao.expiraEm, agora)));
-    if (!r) return 'invalido';
+    // B12: o suporte só emite recuperação de FATOR (o CHECK da 0077 já recusa outra); defesa em profundidade.
+    if (!r || (r.origem === 'suporte' && r.tipo !== 'fator')) return 'invalido';
     const [u] = await this.d.dbAuth.select({ email: usuario.email, ativo: usuario.ativo }).from(usuario).where(eq(usuario.id, r.usuarioId));
     if (!u?.ativo) return 'invalido';
     // R5 do código do 3b-2: no USO, a pessoa ainda tem vínculo ativo na clínica do token e quem emitiu ainda é admin.
-    if (!(await this.vinculoEAdminSeguemAtivos(r.clinicaId, r.usuarioId, r.criadoPor))) return 'invalido';
+    // B12 (R2 do parecer de 16/11): o token do suporte não tem admin emissor; no lugar, a PESSOA segue admin ativo.
+    if (!(await this.vinculoEAdminSeguemAtivos(r.clinicaId, r.usuarioId, r.origem === 'suporte' ? null : r.criadoPor))) return 'invalido';
 
     const b = this.d.bloqueio;
     const origemBruta = e.cabecalhos.get(CABECALHO_ORIGEM) ?? '';
@@ -566,15 +722,22 @@ export class BetterAuthProvider implements AuthProvider, ProvedorDePessoa, Prove
       return true;
     });
     if (!consumiu) return 'invalido';
-    registrarEventoDeSeguranca('RECUPERACAO_USADA', { motivo: 'recuperacao_pelo_admin', userId: r.usuarioId });
+    if (r.origem === 'suporte') {
+      registrarEventoDeSeguranca('RECUPERACAO_USADA', { motivo: 'recuperacao_pelo_suporte', userId: r.usuarioId, chamado: r.chamado ?? undefined });
+    } else {
+      registrarEventoDeSeguranca('RECUPERACAO_USADA', { motivo: 'recuperacao_pelo_admin', userId: r.usuarioId });
+    }
     await this.trilhaDaRecuperacao(r.clinicaId, r.usuarioId, r.tipo);
     if (r.tipo === 'senha') return { tipo: 'senha', cookies: [] };
     const cookies = await this.abrirSessaoDeCadastro({ email: u.email, senha: e.senhaAtual ?? '', cabecalhos: e.cabecalhos });
     return { tipo: 'fator', cookies };
   }
 
-  /** R5 do código do 3b-2: pessoa com vínculo ativo na clínica do token e quem emitiu ainda admin ativo nela. */
-  private async vinculoEAdminSeguemAtivos(clinicaId: string, userId: string, criadoPor: string): Promise<boolean> {
+  /**
+   * R5 do código do 3b-2: pessoa com vínculo ativo na clínica do token e quem emitiu ainda admin ativo nela. Sem emissor
+   * (`criadoPor = null`, token do suporte, B12): a própria pessoa precisa seguir admin ativo na clínica.
+   */
+  private async vinculoEAdminSeguemAtivos(clinicaId: string, userId: string, criadoPor: string | null): Promise<boolean> {
     const linhas = await withTenant(
       this.d.dbClinica,
       clinicaId as TenantId,
@@ -582,9 +745,10 @@ export class BetterAuthProvider implements AuthProvider, ProvedorDePessoa, Prove
         tx
           .select({ userId: clinicMembers.userId, role: clinicMembers.role })
           .from(clinicMembers)
-          .where(and(eq(clinicMembers.tenantId, clinicaId), isNull(clinicMembers.revokedAt), inArray(clinicMembers.userId, [userId, criadoPor]))),
+          .where(and(eq(clinicMembers.tenantId, clinicaId), isNull(clinicMembers.revokedAt), inArray(clinicMembers.userId, criadoPor ? [userId, criadoPor] : [userId]))),
       userId,
     );
+    if (criadoPor === null) return linhas.some((l) => l.userId === userId && l.role === 'admin');
     return linhas.some((l) => l.userId === userId) && linhas.some((l) => l.userId === criadoPor && l.role === 'admin');
   }
 
@@ -592,7 +756,10 @@ export class BetterAuthProvider implements AuthProvider, ProvedorDePessoa, Prove
    * Reserva atômica em vários contadores (R15). R4 do código do 3b-2: na recuperação, o store fora FALHA FECHADO
    * (indisponível), com o alarme do rate limit; barrada, devolve as reservas de todos (R13 do #152).
    */
-  private async reservarVarias(contadores: { chave: string; teto: number }[], motivo: 'bloqueio_de_login' | 'bloqueio_do_fator'): Promise<'ok' | 'bloqueado' | 'indisponivel'> {
+  private async reservarVarias(
+    contadores: { chave: string; teto: number }[],
+    motivo: 'bloqueio_de_login' | 'bloqueio_do_fator' | 'bloqueio_da_ativacao',
+  ): Promise<'ok' | 'bloqueado' | 'indisponivel'> {
     const b = this.d.bloqueio;
     if (!b) return 'ok';
     const feitas: string[] = [];
@@ -656,10 +823,254 @@ export class BetterAuthProvider implements AuthProvider, ProvedorDePessoa, Prove
     );
   }
 
+  /**
+   * Ativação do fundador da clínica provisionada (B11, PR 2; R2, R4, R5 e R8 do parecer de 16/11/2026). Ordem:
+   * 1. entrada mal formada sai sem gastar tentativa;
+   * 2. contador por origem (store fora = `indisponivel`, falha fechada);
+   * 3. token (só o SHA-256) e e-mail digitado contra o HMAC (`ativacao-email`). E-mail errado soma `falhas`; a 5ª
+   *    invalida o token (ATIVACAO_BLOQUEADA). Token inválido, vencido, usado ou bloqueado: o MESMO `invalido`;
+   * 4. conta EXISTENTE: login completo (senha e TOTP), sem senha nova e sem sessão de cadastro. Conta NOVA: nome e
+   *    senha nova conferida contra vazadas (vazada não consome o token);
+   * 5. numa transação do `app_auth`: consumo atômico, conta nova com o uuid reservado e, na clínica do token, a
+   *    conferência de que a conta é o fundador e segue admin ativo, com `founder_activated` (ator: o fundador);
+   * 6. conta nova: sessão de cadastro pendente de 15 min (a mesma do convite, R8).
+   */
+  async usarAtivacao(e: { token: string; email: string; senha: string; nome?: string; codigo?: string; cabecalhos: Headers }): Promise<ResultadoDaAtivacao> {
+    const email = e.email.trim().toLowerCase();
+    if (!TOKEN_DE_ATIVACAO.test(e.token)) return 'invalido';
+    if (email.length > 320 || !EMAIL_DA_ATIVACAO.test(email) || e.senha.length < 12 || e.senha.length > 128) return 'entrada_invalida';
+
+    const b = this.d.bloqueio;
+    const origemBruta = e.cabecalhos.get(CABECALHO_ORIGEM) ?? '';
+    const origem = /^[0-9a-f]{16}$/.test(origemBruta) ? origemBruta : undefined;
+    const comOrigem = origem ? { origem } : {};
+    // Sem origem (não acontece atrás do balanceador), as tentativas dividem um contador só: falha fechada, nunca sem conta.
+    const porOrigem = b ? [{ chave: chaveDoBloqueio(b.chaveHmac, 'ativacao-origem', origem ?? 'sem-origem'), teto: TETO_DE_FALHAS_POR_ORIGEM }] : [];
+    const reserva = await this.reservarVarias(porOrigem, 'bloqueio_da_ativacao');
+    if (reserva === 'indisponivel') return 'indisponivel';
+    if (reserva === 'bloqueado') {
+      registrarEventoDeSeguranca('ATIVACAO_FALHOU', { motivo: 'bloqueio_da_ativacao', ...comOrigem });
+      return 'invalido';
+    }
+
+    const pendente = and(
+      isNull(ativacaoDoFundador.usadoEm),
+      gt(ativacaoDoFundador.expiraEm, sql`now()`),
+      lt(ativacaoDoFundador.falhas, TETO_DE_FALHAS_DA_ATIVACAO),
+    );
+    const [a] = await this.d.dbAuth
+      .select()
+      .from(ativacaoDoFundador)
+      .where(and(eq(ativacaoDoFundador.tokenHash, createHash('sha256').update(e.token).digest('hex')), pendente));
+    if (!a) {
+      registrarEventoDeSeguranca('ATIVACAO_FALHOU', { motivo: 'token_invalido', ...comOrigem });
+      return 'invalido';
+    }
+    const ids = { tenantId: a.clinicaId, pedido: a.id, ...comOrigem };
+    const digitado = Buffer.from(hmacDoEmail(email, this.d.chaveDoEmailDaAtivacao ?? chaveDeHmac('ativacao-email')), 'hex');
+    const guardado = Buffer.from(a.emailHmac, 'hex');
+    if (digitado.length !== guardado.length || !timingSafeEqual(digitado, guardado)) {
+      // Contador por ativação, atômico; na 5ª o HMAC do e-mail também sai (o token não volta a valer).
+      const [r] = await this.d.dbAuth
+        .update(ativacaoDoFundador)
+        .set({
+          falhas: sql`${ativacaoDoFundador.falhas} + 1`,
+          emailHmac: sql`case when ${ativacaoDoFundador.falhas} + 1 >= ${TETO_DE_FALHAS_DA_ATIVACAO} then ${EMAIL_DESCARTADO} else ${ativacaoDoFundador.emailHmac} end`,
+        })
+        .where(and(eq(ativacaoDoFundador.id, a.id), pendente))
+        .returning({ falhas: ativacaoDoFundador.falhas });
+      registrarEventoDeSeguranca('ATIVACAO_FALHOU', { motivo: 'email_diferente', ...ids });
+      if (r && r.falhas >= TETO_DE_FALHAS_DA_ATIVACAO) registrarEventoDeSeguranca('ATIVACAO_BLOQUEADA', { motivo: 'email_diferente', ...ids });
+      return 'invalido';
+    }
+    // O e-mail confere: a tentativa não conta contra a origem.
+    await this.devolverVarias(porOrigem);
+
+    const [u] = await this.d.dbAuth.select({ id: usuario.id, ativo: usuario.ativo }).from(usuario).where(eq(usuario.id, a.usuarioId));
+    let contaNova: { nome: string; hash: string } | null = null;
+    if (a.contaExistente || u) {
+      // R2: conta existente (ou já criada) = login COMPLETO. Desligada, anonimizada ou expurgada nunca é reaproveitada.
+      if (!u?.ativo) {
+        registrarEventoDeSeguranca('ATIVACAO_FALHOU', { motivo: 'fundador_nao_confere', ...ids });
+        return 'invalido';
+      }
+      if (!e.codigo || !/^[0-9]{6}$/.test(e.codigo)) return 'codigo_obrigatorio';
+      const login = await this.conferirCredenciais({ email, senha: e.senha, codigo: e.codigo, cabecalhos: e.cabecalhos });
+      if (login === 'indisponivel') return 'indisponivel';
+      if (login === 'sem_fator') return 'conta_sem_fator';
+      if (login === 'falhou' || login === 'bloqueado') return 'credencial_errada';
+      if (login.userId !== a.usuarioId) {
+        registrarEventoDeSeguranca('ATIVACAO_FALHOU', { motivo: 'fundador_nao_confere', ...ids });
+        return 'invalido';
+      }
+    } else {
+      const nome = e.nome?.trim() ?? '';
+      if (nome.length === 0) return 'nome_obrigatorio';
+      // R5: a mesma conferência dos outros caminhos que definem senha; vazada não consome o token.
+      if (this.d.conferirSenhaVazada) {
+        try {
+          if (await this.d.conferirSenhaVazada(e.senha)) {
+            registrarEventoDeSeguranca('SENHA_VAZADA_RECUSADA', { motivo: 'senha_vazada' });
+            return 'senha_vazada';
+          }
+        } catch {
+          registrarEventoDeSeguranca('CONFERENCIA_DE_SENHA_INDISPONIVEL', { motivo: 'conferencia_indisponivel' });
+        }
+      }
+      contaNova = { nome: nome.slice(0, 200), hash: await gerarHashDeSenha(e.senha) };
+    }
+
+    const consumiu = await this.consumirAtivacao(a, email, contaNova);
+    if (consumiu !== true) {
+      registrarEventoDeSeguranca('ATIVACAO_FALHOU', { motivo: consumiu, ...ids });
+      return 'invalido';
+    }
+    if (a.origem === 'troca') {
+      // B13: a conta nova nasceu; a troca só conclui na confirmação do TOTP (R1).
+      registrarEventoDeSeguranca('TROCA_DO_ADMIN_ATIVADA', { motivo: 'troca_do_admin', userId: a.usuarioId, chamado: a.chamado ?? undefined, ...ids });
+    } else {
+      registrarEventoDeSeguranca('FUNDADOR_ATIVADO', { motivo: contaNova ? 'conta_nova' : 'conta_existente', userId: a.usuarioId, contrato: a.contrato, ...ids });
+    }
+    if (!contaNova) return { cookies: [], contaExistente: true };
+    const cookies = await this.abrirSessaoDeCadastro({ email, senha: e.senha, cabecalhos: e.cabecalhos });
+    return { cookies, contaExistente: false };
+  }
+
+  /**
+   * Consumo atômico do token, conta nova (se houver) e, na clínica do token, conferência do fundador admin ativo e a
+   * trilha `founder_activated`, tudo antes do COMMIT do `app_auth`: se a clínica recusar, nada fica (R8).
+   */
+  private async consumirAtivacao(
+    a: { id: string; clinicaId: string; usuarioId: string; contrato: string; origem: 'provisionamento' | 'troca'; trocaId: string | null },
+    email: string,
+    contaNova: { nome: string; hash: string } | null,
+  ): Promise<true | 'token_invalido' | 'fundador_nao_confere' | 'email_em_uso'> {
+    if (a.origem === 'troca') return this.consumirAtivacaoDaTroca(a, email, contaNova);
+    try {
+      return await this.d.dbAuth.transaction(async (tx) => {
+        const usado = await tx
+          .update(ativacaoDoFundador)
+          .set({ usadoEm: sql`now()`, emailHmac: EMAIL_DESCARTADO })
+          .where(
+            and(
+              eq(ativacaoDoFundador.id, a.id),
+              isNull(ativacaoDoFundador.usadoEm),
+              gt(ativacaoDoFundador.expiraEm, sql`now()`),
+              lt(ativacaoDoFundador.falhas, TETO_DE_FALHAS_DA_ATIVACAO),
+            ),
+          )
+          .returning({ id: ativacaoDoFundador.id });
+        if (usado.length === 0) return 'token_invalido' as const;
+        if (contaNova) {
+          // A conta nasce aqui, com o uuid reservado no provisionamento (R2). `clinica_de_origem` marca a ativação (C3).
+          await tx.insert(usuario).values({ id: a.usuarioId, name: contaNova.nome, email, emailVerified: false, clinicaDeOrigem: a.clinicaId });
+          await tx.insert(conta).values({ id: randomUUID(), accountId: a.usuarioId, providerId: 'credential', userId: a.usuarioId, password: contaNova.hash });
+        }
+        await withTenant(
+          this.d.dbClinica,
+          a.clinicaId as TenantId,
+          async (ct) => {
+            const [t] = await ct.select({ fundador: tenants.founderUserId }).from(tenants).where(eq(tenants.id, a.clinicaId));
+            const [m] = await ct
+              .select({ id: clinicMembers.id })
+              .from(clinicMembers)
+              .where(and(eq(clinicMembers.tenantId, a.clinicaId), eq(clinicMembers.userId, a.usuarioId), eq(clinicMembers.role, 'admin'), isNull(clinicMembers.revokedAt)));
+            if (t?.fundador !== a.usuarioId || !m) throw new FundadorNaoConfere();
+            await recordAudit(ct, { tenantId: a.clinicaId as TenantId, userId: a.usuarioId as UserId, roles: [] }, {
+              action: AuditAction.PermissionChange,
+              scope: 'tenants.founder',
+              metadata: { op: 'founder_activated', user_id: a.usuarioId, contract: a.contrato, account: contaNova ? 'new' : 'existing' },
+            });
+          },
+          a.usuarioId,
+        );
+        return true as const;
+      });
+    } catch (err) {
+      if (err instanceof FundadorNaoConfere) return 'fundador_nao_confere';
+      // Índice único do e-mail: outra conta ficou com ele no meio do caminho. Nada foi consumido.
+      // A4 do parecer de 17/11: motivo próprio no log (a resposta continua o mesmo 404); runbook pede reemissão.
+      if (contaNova && ehViolacaoDeUnicidade(err)) return 'email_em_uso';
+      throw err;
+    }
+  }
+
+  /**
+   * B13 (troca do admin único), seção 4 do desenho: o alvo não é o fundador. Confere que a troca está `emitida` e que o
+   * uuid reservado tem o vínculo admin ativo da emissão; a troca vai a `ativada` e a conta NOVA nasce aqui (o trigger
+   * da 0082 recusa esse uuid em qualquer outro caminho; R3). `founder_user_id` não muda e NADA da conta antiga muda
+   * neste passo (R1): a conclusão é na confirmação do TOTP.
+   */
+  private async consumirAtivacaoDaTroca(
+    a: { id: string; clinicaId: string; usuarioId: string; trocaId: string | null },
+    email: string,
+    contaNova: { nome: string; hash: string } | null,
+  ): Promise<true | 'token_invalido' | 'fundador_nao_confere' | 'email_em_uso'> {
+    if (!a.trocaId || !contaNova) return 'fundador_nao_confere';
+    const trocaId = a.trocaId;
+    try {
+      return await this.d.dbAuth.transaction(async (tx) => {
+        const usado = await tx
+          .update(ativacaoDoFundador)
+          .set({ usadoEm: sql`now()`, emailHmac: EMAIL_DESCARTADO })
+          .where(
+            and(
+              eq(ativacaoDoFundador.id, a.id),
+              eq(ativacaoDoFundador.origem, 'troca'),
+              isNull(ativacaoDoFundador.usadoEm),
+              gt(ativacaoDoFundador.expiraEm, sql`now()`),
+              lt(ativacaoDoFundador.falhas, TETO_DE_FALHAS_DA_ATIVACAO),
+            ),
+          )
+          .returning({ id: ativacaoDoFundador.id });
+        if (usado.length === 0) return 'token_invalido' as const;
+        const ativada = await tx
+          .update(trocaDoAdmin)
+          .set({ estado: 'ativada' })
+          .where(and(eq(trocaDoAdmin.id, trocaId), eq(trocaDoAdmin.estado, 'emitida'), eq(trocaDoAdmin.usuarioNovo, a.usuarioId), eq(trocaDoAdmin.clinicaId, a.clinicaId)))
+          .returning({ id: trocaDoAdmin.id });
+        if (ativada.length === 0) throw new FundadorNaoConfere();
+        await tx.insert(usuario).values({ id: a.usuarioId, name: contaNova.nome, email, emailVerified: false, clinicaDeOrigem: a.clinicaId });
+        await tx.insert(conta).values({ id: randomUUID(), accountId: a.usuarioId, providerId: 'credential', userId: a.usuarioId, password: contaNova.hash });
+        await withTenant(
+          this.d.dbClinica,
+          a.clinicaId as TenantId,
+          async (ct) => {
+            const [m] = await ct
+              .select({ id: clinicMembers.id })
+              .from(clinicMembers)
+              .where(and(eq(clinicMembers.tenantId, a.clinicaId), eq(clinicMembers.userId, a.usuarioId), eq(clinicMembers.role, 'admin'), isNull(clinicMembers.revokedAt)));
+            if (!m) throw new FundadorNaoConfere();
+          },
+          a.usuarioId,
+        );
+        return true as const;
+      });
+    } catch (err) {
+      if (err instanceof FundadorNaoConfere) return 'fundador_nao_confere';
+      if (ehViolacaoDeUnicidade(err)) return 'email_em_uso';
+      throw err;
+    }
+  }
+
+  /** B13, seção 5: "não fui eu" pela conta antiga (a rota exige MFA recente). */
+  contestarTrocaDoAdmin(userId: string): Promise<boolean> {
+    return contestarTrocaDoAdmin({ dbAuth: this.d.dbAuth, dbClinica: this.d.dbClinica }, userId);
+  }
+
+  /** B13, aviso fixo do app: a troca em andamento da conta antiga NA clínica da sessão (só fim da janela e suspensão). */
+  trocaDoAdminEmJanela(userId: string, clinicaId: string): Promise<TrocaEmJanela | null> {
+    return trocaEmJanelaDaSessao({ dbAuth: this.d.dbAuth, dbClinica: this.d.dbClinica }, userId, clinicaId);
+  }
+
   /** R8: o `enable` do TOTP só é aceito numa sessão de cadastro pendente dentro do prazo. */
   async cadastroLiberado(sessaoId: string): Promise<boolean> {
-    const [s] = await this.d.dbAuth.select({ ate: sessao.cadastroPendenteAte }).from(sessao).where(eq(sessao.id, sessaoId));
-    return s?.ate != null && s.ate.getTime() > this.agora().getTime();
+    const [s] = await this.d.dbAuth.select({ ate: sessao.cadastroPendenteAte, userId: sessao.userId }).from(sessao).where(eq(sessao.id, sessaoId));
+    if (s?.ate == null || s.ate.getTime() <= this.agora().getTime()) return false;
+    // B13 (ressalva 1 do parecer do código, #239): a conta nova de uma troca só cadastra o fator com a troca `ativada`
+    // (suspensa, contestada, cancelada ou vencida: recusa). O banco recusa também (0082).
+    const [t] = await this.d.dbAuth.select({ estado: trocaDoAdmin.estado }).from(trocaDoAdmin).where(eq(trocaDoAdmin.usuarioNovo, s.userId));
+    return !t || t.estado === 'ativada' || t.estado === 'concluida';
   }
 
   /** Conta nova do convite: senha conferida contra vazadas, e-mail único (corrida = conta existente). */
@@ -864,67 +1275,11 @@ export class BetterAuthProvider implements AuthProvider, ProvedorDePessoa, Prove
   }
 
   /**
-   * Anonimização a pedido do titular (R18; R11 do desenho do PR 3): o id fica (o prontuário identifica o autor pela
-   * tabela da clínica); e-mail e nome saem; senha, TOTP, sessões e tokens são apagados; a conta fica inativa.
+   * Anonimização a pedido do titular (R18; R11 do desenho do PR 3; B10). A lógica fica em `anonimizacao.ts`, que
+   * recebe só os bancos, para a tarefa operacional não carregar o segredo da instância (R5 do parecer de 12/11).
    */
-  async anonimizarConta(userId: string): Promise<void> {
-    const clinicasAntes = await this.clinicasDoUsuario(userId);
-    await this.d.dbAuth.transaction(async (tx) => {
-      await tx
-        .update(usuario)
-        .set({ name: 'Conta anonimizada', email: `anonimizada-${userId}@anonimizada.invalid`, ativo: false, inativaPor: 'anonimizada', image: null })
-        .where(eq(usuario.id, userId));
-      await tx.update(conta).set({ password: null }).where(eq(conta.userId, userId));
-      await tx.delete(doisFatores).where(eq(doisFatores.userId, userId));
-      await tx.delete(sessao).where(eq(sessao.userId, userId));
-      await tx.update(recuperacao).set({ usadoEm: new Date() }).where(and(eq(recuperacao.usuarioId, userId), isNull(recuperacao.usadoEm)));
-    });
-    // R3 do código do 3b-3: prova do atendimento ao titular (LGPD art. 18 IV e art. 37): evento e trilha.
-    registrarEventoDeSeguranca('CONTA_ANONIMIZADA', { motivo: 'pedido_do_titular', userId });
-    for (const tenantId of clinicasAntes) {
-      await withTenant(
-        this.d.dbClinica,
-        tenantId as TenantId,
-        async (tx) => {
-          // Fila do 3b-3: o convite aceito por esta conta perde o pseudônimo do e-mail na hora, sem esperar os 30 dias
-          // do `convites-descarte`.
-          await tx.execute(sql`update team_invites set email_hmac = ${EMAIL_DESCARTADO} where tenant_id = ${tenantId} and accepted_user_id = ${userId}`);
-          await recordAudit(tx, { tenantId: tenantId as TenantId, userId: userId as UserId, roles: [] }, { action: AuditAction.Update, scope: 'session', metadata: { op: 'account_anonymized' } });
-        },
-        userId,
-      );
-    }
-    // G3 do parecer do #176 (completa): a conta pode ter aceitado convite em clínica onde já foi desligada. As clínicas
-    // vêm do espelho `identidade.convite_aceito` (0073, V3 do #177: só as da pessoa, sem varrer a plataforma). Cada uma
-    // perde o HMAC do convite aceito na própria transação, com o usuário de SISTEMA (sem 4º argumento:
-    // app_set_system_user, como os jobs; V1 do #177). Onde algo mudou, a trilha da clínica registra com ator sistema
-    // (art. 37). Uma falha não para as outras: cada uma gera evento, e no fim o erro sobe para o suporte rodar de novo
-    // (idempotente). Sem falha, as linhas da pessoa saem do espelho.
-    const aceitas = await this.d.dbAuth.select({ clinica: conviteAceito.clinicaId }).from(conviteAceito).where(eq(conviteAceito.usuarioId, userId));
-    let falhas = 0;
-    for (const { clinica } of aceitas) {
-      if (clinicasAntes.includes(clinica)) continue;
-      const id = clinica as TenantId;
-      await withTenant(this.d.dbClinica, id, async (tx) => {
-        const zerados = await tx.execute<{ id: string }>(
-          sql`update team_invites set email_hmac = ${EMAIL_DESCARTADO} where tenant_id = ${id} and accepted_user_id = ${userId} and email_hmac <> ${EMAIL_DESCARTADO} returning id`,
-        );
-        if (zerados.length > 0) {
-          await recordAudit(tx, { tenantId: id, userId: SYSTEM_ACTOR_ID, roles: [] }, { action: AuditAction.Update, scope: 'clinic_members', metadata: { op: 'invite_pseudonym_dropped', user_id: userId, count: zerados.length } });
-        }
-      }).catch(() => {
-        falhas += 1;
-        registrarNoMaximoUmaVez(`anonimizacao:${userId}:${id}`, 60_000, 'TRILHA_NAO_GRAVADA', { motivo: 'anonimizacao_incompleta', tenantId: id, userId });
-      });
-    }
-    if (falhas > 0) {
-      registrarEventoDeSeguranca('TRILHA_NAO_GRAVADA', { motivo: 'anonimizacao_incompleta', userId, contagem: falhas });
-      throw new Error(`anonimização: ${falhas} clínica(s) sem o descarte do convite; rodar de novo`);
-    }
-    // V2 do #178: só as clínicas lidas no início (o trigger já tira a linha quando o HMAC é zerado; isto cobre a clínica
-    // que, por corrida, não tinha mais convite a zerar).
-    const lidas = aceitas.map((a) => a.clinica);
-    if (lidas.length > 0) await this.d.dbAuth.delete(conviteAceito).where(and(eq(conviteAceito.usuarioId, userId), inArray(conviteAceito.clinicaId, lidas)));
+  anonimizarConta(pedido: PedidoDeAnonimizacao): Promise<ResultadoDaAnonimizacao> {
+    return anonimizarContaDoTitular({ dbAuth: this.d.dbAuth, dbClinica: this.d.dbClinica }, pedido);
   }
 
   async completarContaReaproveitada(e: { userId: string; nome: string; clinicaDeOrigem: string; conviteDeOrigem: string }): Promise<void> {
@@ -956,7 +1311,19 @@ export class BetterAuthProvider implements AuthProvider, ProvedorDePessoa, Prove
   /** Clínicas com vínculo ativo, pelo espelho `identidade.vinculo` (0064, só ids). */
   async clinicasDoUsuario(userId: string): Promise<string[]> {
     const linhas = await this.d.dbAuth.selectDistinct({ clinicaId: vinculo.clinicaId }).from(vinculo).where(eq(vinculo.usuarioId, userId)).orderBy(vinculo.clinicaId);
-    return linhas.map((l) => l.clinicaId);
+    // Sobra da C1 do parecer do #195 (reconferência de 17/11): a clínica com ativação do fundador ainda pendente não conta,
+    // senão quem já tinha uma clínica perdia a escolha automática até ativar a nova.
+    const fora = await this.clinicasComAtivacaoPendente(userId);
+    return linhas.map((l) => l.clinicaId).filter((c) => !fora.has(c));
+  }
+
+  /** Clínicas em que a pessoa é fundadora com ativação ainda não usada (C1 do parecer do #195). */
+  private async clinicasComAtivacaoPendente(userId: string): Promise<Set<string>> {
+    const pendentes = await this.d.dbAuth
+      .select({ clinicaId: ativacaoDoFundador.clinicaId })
+      .from(ativacaoDoFundador)
+      .where(and(eq(ativacaoDoFundador.usuarioId, userId), isNull(ativacaoDoFundador.usadoEm)));
+    return new Set(pendentes.map((p) => p.clinicaId));
   }
 
   /** Perfis de sessão ATIVOS na clínica (RLS da clínica, usuário travado na transação). */
@@ -1053,7 +1420,20 @@ export class BetterAuthProvider implements AuthProvider, ProvedorDePessoa, Prove
    * várias clínicas e nenhuma escolhida, o MFA não é marcado: a escolha (PR 3) vem antes da reverificação.
    */
   async aposMfaVerificado(sessaoId: string, userId: string, motivo: 'login_em_duas_etapas' | 'reverificacao' | 'cadastro_do_fator'): Promise<ResultadoDoMfa> {
-    const [s] = await this.d.dbAuth.select({ clinicaAtiva: sessao.clinicaAtiva }).from(sessao).where(and(eq(sessao.id, sessaoId), eq(sessao.userId, userId)));
+    // B13 (troca do admin único). Falha aqui nunca derruba o TOTP aceito: o job refaz a conclusão e o log alarma.
+    const bancos = { dbAuth: this.d.dbAuth, dbClinica: this.d.dbClinica };
+    if (motivo === 'cadastro_do_fator') {
+      // R1: a troca só conclui (e o vínculo antigo só cai) quando a conta nova confirma o TOTP.
+      await concluirTrocaDoAdmin(bancos, userId).catch(() =>
+        registrarNoMaximoUmaVez(`troca-conclusao:${userId}`, 60_000, 'TRILHA_NAO_GRAVADA', { motivo: 'conclusao_da_troca', userId }),
+      );
+    } else if (motivo === 'login_em_duas_etapas') {
+      // Login completo da conta antiga: suspende a troca em andamento ou alarma depois da conclusão (R5).
+      await aoLoginCompletoDaConta(bancos, userId).catch(() =>
+        registrarNoMaximoUmaVez(`troca-login:${userId}`, 60_000, 'TRILHA_NAO_GRAVADA', { motivo: 'login_da_conta_antiga', userId }),
+      );
+    }
+    const [s]= await this.d.dbAuth.select({ clinicaAtiva: sessao.clinicaAtiva }).from(sessao).where(and(eq(sessao.id, sessaoId), eq(sessao.userId, userId)));
     if (!s) return 'nada';
     await this.d.dbAuth.update(sessao).set({ cadastroPendenteAte: null }).where(eq(sessao.id, sessaoId));
     let tenantId = s.clinicaAtiva;

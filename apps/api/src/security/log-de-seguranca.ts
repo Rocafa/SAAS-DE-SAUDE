@@ -28,6 +28,7 @@ export const EVENTOS_DE_SEGURANCA = {
   CONTA_DESLIGADA_SEM_VINCULO: { severidade: 'aviso', alarme: 'volume', descricao: 'expurgo desligou conta ativa sem vínculo em nenhuma clínica (corrida no desligamento)' },
   CONTA_REATIVADA_COM_VINCULO: { severidade: 'aviso', alarme: 'volume', descricao: 'expurgo reativou conta inativa que tem vínculo (corrida com uma concessão)' },
   CONTA_ANONIMIZADA: { severidade: 'alto', alarme: 'volume', descricao: 'conta da equipe anonimizada a pedido do titular (D4 PR 3b-3; prova do art. 18 IV)' },
+  ANONIMIZACAO_REPETIDA: { severidade: 'aviso', alarme: 'volume', descricao: 'pedido de anonimização rodado de novo numa conta já anonimizada (B10; completa a trilha, sem novo CONTA_ANONIMIZADA)' },
   SENHA_TROCADA: { severidade: 'aviso', alarme: 'volume', descricao: 'senha trocada pela própria pessoa; as outras sessões caem (D4 PR 3b-2)' },
   BLOQUEIO_ZERADO: { severidade: 'alto', alarme: 'volume', descricao: 'admin zerou os contadores de bloqueio de uma pessoa da clínica (D4 PR 3b-2)' },
   SENHA_VAZADA_RECUSADA: { severidade: 'aviso', alarme: 'volume', descricao: 'senha nova recusada por aparecer na base de senhas vazadas (k-anonimato)' },
@@ -42,11 +43,29 @@ export const EVENTOS_DE_SEGURANCA = {
   RATE_LIMIT_FAIL_OPEN: { severidade: 'alto', alarme: 'imediato', descricao: 'contador indisponível; requisição seguiu sem limite' },
   WEBHOOK_ASSINATURA_INVALIDA: { severidade: 'alto', alarme: 'volume', descricao: 'webhook com assinatura inválida' },
   ALERTA_ANOMALIA: { severidade: 'alto', alarme: 'imediato', descricao: 'regra de vigilância disparou (detalhe na trilha)' },
+  TRILHA_NAO_LIDA: { severidade: 'alto', alarme: 'volume', descricao: 'leitura da trilha da clínica falhou num job; o job reteve o dado em vez de apagá-lo (falha fechada; R2 do parecer do #205)' },
   TRILHA_NAO_GRAVADA: { severidade: 'critico', alarme: 'imediato', descricao: 'evento que devia ir para a trilha de auditoria não gravou' },
   EXPORTACAO_FALHOU: { severidade: 'alto', alarme: 'imediato', descricao: 'exportação total falhou (motivo genérico)' },
   PERFIS_NAO_CONFERIDOS: { severidade: 'alto', alarme: 'imediato', descricao: 'leitura de clinic_members falhou; requisição negada' },
   CSRF_RECUSADO: { severidade: 'alto', alarme: 'volume', descricao: 'escrita vinda de origem fora da allowlist (403)' },
   PORTAL_RESGATE_RECUSADO: { severidade: 'aviso', alarme: 'volume', descricao: 'resgate de convite do portal recusado' },
+  CLINICA_PROVISIONADA: { severidade: 'alto', alarme: 'volume', descricao: 'tarefa de provisionamento criou clínica com o fundador como admin (B11; quem rodou: principal no CloudTrail)' },
+  RECUPERACAO_PELO_SUPORTE: { severidade: 'alto', alarme: 'imediato', descricao: 'suporte emitiu recuperação do fator do admin único pelo comando operacional (B12; operador e chamado só aqui)' },
+  ATIVACAO_EMITIDA: { severidade: 'aviso', alarme: 'volume', descricao: 'token de ativação do fundador emitido pela tarefa de provisionamento (B11; só o hash no banco)' },
+  ATIVACAO_FALHOU: { severidade: 'aviso', alarme: 'volume', descricao: 'uso do token de ativação do fundador recusado (B11; o usuário recebe sempre o mesmo 404)' },
+  ATIVACAO_BLOQUEADA: { severidade: 'alto', alarme: 'imediato', descricao: 'token de ativação do fundador invalidado na 5ª conferência de e-mail errada (B11; volta só por reemissão)' },
+  ATIVACAO_VENCIDA: { severidade: 'aviso', alarme: 'volume', descricao: 'token de ativação do fundador venceu sem uso; o expurgo zerou o HMAC do e-mail (B11, PR 3; a clínica segue fora do alcance do fundador)' },
+  FUNDADOR_ATIVADO: { severidade: 'alto', alarme: 'imediato', descricao: 'fundador ativou a clínica provisionada (B11; dispara a confirmação fora de banda antes do importador)' },
+  // B13: troca do admin único que perdeu senha e fator (operador e chamado só aqui e no CloudTrail, nunca na trilha).
+  TROCA_DO_ADMIN_PEDIDA: { severidade: 'alto', alarme: 'imediato', descricao: 'suporte abriu a troca do admin único (B13; janela antes da emissão)' },
+  TROCA_DO_ADMIN_CONTESTADA: { severidade: 'critico', alarme: 'imediato', descricao: 'a conta antiga contestou a troca do admin ("não fui eu"; B13; é incidente)' },
+  TROCA_DO_ADMIN_SUSPENSA: { severidade: 'critico', alarme: 'imediato', descricao: 'login completo da conta antiga com a troca em andamento; a troca parou até a decisão do DPO (B13)' },
+  TROCA_DO_ADMIN_CANCELADA: { severidade: 'alto', alarme: 'volume', descricao: 'troca do admin cancelada pelo contrato, pelo DPO ou pela tarefa (B13)' },
+  TROCA_DO_ADMIN_TETO: { severidade: 'alto', alarme: 'volume', descricao: 'troca do admin recusada pelo teto somado com a recuperação do B12 (revisão manual)' },
+  TROCA_DO_ADMIN_VENCIDA: { severidade: 'aviso', alarme: 'volume', descricao: 'troca do admin encerrada depois da segunda falha de ativação ou de cadastro do fator (B13)' },
+  TROCA_DO_ADMIN_ATIVADA: { severidade: 'alto', alarme: 'volume', descricao: 'a conta nova da troca do admin nasceu pelo token; falta confirmar o TOTP (B13, R1)' },
+  ADMIN_SUBSTITUIDO: { severidade: 'alto', alarme: 'imediato', descricao: 'troca do admin concluída na confirmação do TOTP da conta nova; o vínculo antigo caiu (B13; confirmação fora de banda)' },
+  CONTA_SUBSTITUIDA_ENTROU: { severidade: 'critico', alarme: 'imediato', descricao: 'a conta antiga de uma troca concluída fez login (B13, R5; alarme ao DPO, é incidente)' },
 } as const satisfies Record<string, { severidade: Severidade; alarme: 'imediato' | 'volume'; descricao: string }>;
 
 export type EventoDeSeguranca = keyof typeof EVENTOS_DE_SEGURANCA;
@@ -106,8 +125,14 @@ export const MOTIVOS_DE_SEGURANCA = [
   'pela_pessoa',
   'desbloqueio_pelo_admin',
   'recuperacao_pelo_admin',
+  // B12: recuperação do fator do admin único pelo suporte e o teto dela (1 por clínica em 30 dias, 2 por pessoa em 12 meses).
+  'recuperacao_pelo_suporte',
+  'teto_do_suporte',
+  // A2 do parecer do #199: o token do suporte não pôde ser anulado depois de a trilha falhar.
+  'recuperacao_nao_anulada',
   'pedido_do_titular',
   'conferencia_indisponivel',
+  'expurgo_de_credencial',
   'teto_diario',
   'conta_sem_vinculo',
   'conta_com_vinculo',
@@ -116,6 +141,31 @@ export const MOTIVOS_DE_SEGURANCA = [
   // R2 e R3 do parecer de 16/11 sobre o #181: a linha perdida era a do CADASTRO do fator; o desfazer do MFA também falhou.
   'trilha_do_cadastro_do_fator',
   'mfa_sem_trilha',
+  // B11, PR 2: ativação do fundador (o motivo fica só no log; o usuário recebe sempre o mesmo 404).
+  'bloqueio_da_ativacao',
+  'token_invalido',
+  // A4 do parecer do #203: outra conta tomou o e-mail do fundador de conta nova antes da ativação.
+  'email_em_uso',
+  'email_diferente',
+  'fundador_nao_confere',
+  'conta_nova',
+  'conta_existente',
+  // R2 do parecer do #205: o expurgo das ativações não leu a trilha e reteve a linha.
+  'expurgo_da_ativacao',
+  // B13: troca do admin único (motivos da lista fechada do pedido e de quem encerrou).
+  'troca_do_admin',
+  'perdeu_senha_e_fator',
+  'titular_indisponivel',
+  'suspeita_de_invasao',
+  'login_da_conta_antiga',
+  'login_da_conta_substituida',
+  'senha_da_conta_substituida',
+  'conclusao_da_troca',
+  'contestacao_da_troca',
+  'contrato',
+  'dpo',
+  'titular',
+  'sistema',
 ] as const;
 export const REGRAS_DE_SEGURANCA = [
   'paginas_de_pacientes',
@@ -149,6 +199,15 @@ const FORMATOS = {
   status: (v: unknown) => typeof v === 'number' && Number.isInteger(v) && v >= 100 && v <= 599,
   contagem: (v: unknown) => typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= 1_000_000_000,
   origem: (v: unknown) => typeof v === 'string' && HEX.test(v),
+  /** B10: chamado operacional do atendimento ao titular (`LGPD-<número>`), nunca nome ou e-mail. */
+  // B12: também o chamado do suporte (`SUP-<número>`) da recuperação do fator do admin único.
+  chamado: (v: unknown) => typeof v === 'string' && /^(LGPD|SUP)-\d{1,7}$/.test(v),
+  /** B10: id interno de quem executou a anonimização. Só no log de segurança, nunca na trilha da clínica (R2). */
+  operador: (v: unknown) => typeof v === 'string' && UUID.test(v),
+  /** B11: contrato da clínica provisionada (`CTR-<número>`), nunca nome ou e-mail. */
+  contrato: (v: unknown) => typeof v === 'string' && /^CTR-\d{1,7}$/.test(v),
+  /** A3 do parecer do #195: id do pedido de provisionamento, para casar o evento com o RunTask no CloudTrail. */
+  pedido: (v: unknown) => typeof v === 'string' && UUID.test(v),
 } as const;
 
 export type CampoDeSeguranca = keyof typeof FORMATOS;

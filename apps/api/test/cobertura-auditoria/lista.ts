@@ -36,8 +36,11 @@ export const AUDITADAS: readonly string[] = [
   'POST /clinica/convites/:id/revogar',
   'POST /clinica/membros/:usuarioId/desbloqueio',
   'POST /clinica/membros/:usuarioId/recuperacao',
+  // B13: "não fui eu" da conta antiga (trilha admin_replacement_contested e member_revoke, no provedor).
+  'POST /sessao/troca-do-admin/contestar',
   'POST /convites/aceitar',
   'POST /recuperacao/usar',
+  'POST /ativacao/usar',
   'POST /sessao/senha',
   'POST /sessao/clinica',
   'POST /sessao/encerrar-todas',
@@ -229,6 +232,8 @@ export const LEITURA_SEM_DADO_DE_PACIENTE: Readonly<Record<string, string>> = {
     'sessões da própria pessoa: id, criação e última atividade; sem IP, user-agent, clínica nem dado de paciente (R20)',
   'GET /sessao':
     'a própria sessão: id do usuário, id da clínica e perfis, todos já do contexto de quem pede',
+  'GET /sessao/troca-do-admin':
+    'aviso fixo da troca do admin único (B13): só o fim da janela e se a troca está suspensa, e só para a conta antiga na clínica da sessão; sem e-mail novo, conta nova, chamado nem quem pediu; o pedido e a contestação são auditados',
   'GET /tipos-atendimento':
     'cadastro da agenda: tipos de atendimento e duração; sem dado pessoal',
   'GET /whatsapp/configuracao':
@@ -273,6 +278,8 @@ export const ROTAS_COM_MFA_RECENTE: readonly string[] = [
   'POST /clinica/convites/:id/revogar',
   'POST /clinica/membros/:usuarioId/desbloqueio',
   'POST /clinica/membros/:usuarioId/recuperacao',
+  // B13: "não fui eu" da conta antiga (trilha admin_replacement_contested e member_revoke, no provedor).
+  'POST /sessao/troca-do-admin/contestar',
   'POST /clinica/membros',
   'POST /clinica/portal/convites',
   'POST /clinica/portal/solicitacoes/:id/situacao',
