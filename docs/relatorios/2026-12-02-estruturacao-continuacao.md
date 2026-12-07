@@ -374,3 +374,15 @@ Nenhuma aprovação chegou entre 02/12 e 07/12, e a `main` não andou. Segui pel
 **Efeito na fila:** 23 PRs viram 2. Com o #253, o #242 e o #189 mesclados, e depois o #257 e o #258, a fila cai de 71 para 43 PRs abertos.
 
 **Ordem de merge atualizada:** #253 → #242 → #189 → #257 → #258 (com o `update-branch` entre cada um) → Passo 3 da §5.
+## 13. Log de 07/12 (noite): teste instável corrigido (#259)
+
+- **Fila conferida:** nenhuma aprovação nova. O #253, o #242, o #257 e o #250 seguem esperando revisão. O #189 continua aprovado e só está atrás da `main`. O #258 está limpo, esperando o #257.
+- **PR #259** (`eng/fix-corrida-jobs-portal` → `main`) corrige o teste instável da §12.
+  - **Causa:** o `portal.rls.test.ts` chamava `JobsService.executar('portal-titular-menor')`, que roda o job em todas as clínicas do banco (`app_job_tenants()`). Rodando em paralelo, às vezes gravava uma 3ª trilha nas clínicas do `jobs.rls.test.ts`, que espera exatamente 2.
+  - **Correção:** um ajudante `rodarTitularMenor()` no `portal.rls` usa `jobs.novoExecutor({ listarClinicas: [clinicaA, clinicaB] })`, só com as clínicas da suíte. É a convenção que o `JobsService.novoExecutor` já documenta; o `portal.rls` era a única suíte fora dela.
+  - Só muda o arquivo de teste. Não toca dado pessoal, então dispensa a passagem pelo Guardião. Entra na Fase 0 como correção de CI.
+  - **Verificação local** (Postgres 16 limpo, migrações da `main` até a 0065): typecheck e eslint OK. Suíte RLS completa **2 vezes: 35 arquivos, 792 de 792 nas duas**.
+- **Tropeço registrado:** a primeira tentativa rodou num banco que ainda tinha as migrações da integração 2 (até a 0082), porque a recriação em segundo plano tinha morrido. Deram 21 falhas na 0081 ("clínica nova nasce com o fundador"). Recriei o banco do zero e as falhas sumiram. **Regra:** antes do `test:rls`, conferir `max(version)` em `schema_migrations` contra a última migração do checkout.
+- **Quando o #259 entrar,** o `update-branch` do #257 e do #258 leva a correção às integrações. No #258, o ajudante também cobre o caso `daPlataforma` do `jobs.rls`, que não muda.
+
+**Ordem de merge:** #253 → #242 → #189 → **#259** → #257 → #258 → Passo 3 da §5. O #259 é pequeno e independente, então pode entrar em qualquer ponto, de preferência antes das integrações.
