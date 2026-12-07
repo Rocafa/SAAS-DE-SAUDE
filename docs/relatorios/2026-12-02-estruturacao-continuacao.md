@@ -409,3 +409,10 @@ Nenhuma aprovação chegou entre 02/12 e 07/12, e a `main` não andou. Segui pel
   - o `RELATORIO-GERAL.md`.
   Hoje eles mudariam de novo a cada merge.
 - Tudo foi para o #250, só documento, sem PR novo.
+
+### 13.3 Conferência final de 07/12
+
+- A `main` segue em `d681ace`. Nenhuma aprovação nova e nenhum comentário de outra pessoa nos PRs desde 07/12.
+- O @Lopesloro já está marcado como revisor no #253, no #242, no #259, no #257, no #258 e no #250. O #189 está aprovado, só atrás da `main`.
+- **Trabalho sem aprovação: esgotado.** O que resta da Fase 0 é merge (precisa de aprovação), aceite das correções nas branches do @Lopesloro (depende dele) ou documento que só fecha no fim da Fase 0.
+- **Ao voltar:** se o #253 estiver aprovado, mesclar e seguir a ordem do topo da `fila.md`, com `update-branch` entre cada merge. Depois do #257 e do #258, fechar os 23 PRs incluídos e rebasear o #174.
