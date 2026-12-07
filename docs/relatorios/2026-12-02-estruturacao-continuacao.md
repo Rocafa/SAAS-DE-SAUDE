@@ -394,3 +394,18 @@ Nenhuma aprovação chegou entre 02/12 e 07/12, e a `main` não andou. Segui pel
 - **#232** (correção do #213, nossa): falha só na auditoria de dependências. O alerta do CodeQL já foi corrigido. Nada a fazer até o #253.
 - **#153 e #154** (nossos, atrás da `main`): não atualizei agora, porque o CI cairia na mesma auditoria. Atualizar depois do #253, junto com o resto.
 - **Conclusão:** acabou o trabalho da Fase 0 que dispensa aprovação. O próximo passo depende do @Lopesloro: **aprovar o #253**, que destrava a auditoria em todos os PRs, e aceitar as correções dos pares.
+
+### 13.2 Documentos de estado atualizados (adiantando parte do Passo 7)
+
+- **`docs/00-governanca/fila.md`:**
+  - Saiu o aviso de 12/10 ("GitHub Actions parou"), que já não valia desde 27/10, e também a ordem dos Dependabot de 24/10, já cumprida. Os dois ficaram como nota de histórico.
+  - Entrou no topo o estado de 07/12: Fase 0, ordem de merge #253 → #242 → #189 → #259 → #257 → #258, e os 5 pares de correção esperando o @Lopesloro.
+- **`CONTEXTO.md`:**
+  - Bloco novo no topo com o estado de 07/12 e o link para este relatório.
+  - A §8 dizia "todas pendentes"; agora diz que a D4 (Better Auth) foi decidida em 05/11.
+- **Ficam para o fim da Fase 0, como manda a §5:**
+  - a reescrita completa da fila (o histórico das rodadas 9–30 vai para `docs/relatorios/`);
+  - a revisão das §4–§6 do `CONTEXTO.md`;
+  - o `RELATORIO-GERAL.md`.
+  Hoje eles mudariam de novo a cada merge.
+- Tudo foi para o #250, só documento, sem PR novo.
