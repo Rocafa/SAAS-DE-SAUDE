@@ -39,6 +39,7 @@ O log de segurança **não substitui** a trilha. Um acesso negado, por exemplo, 
 | Evento | Severidade | Alarme | Onde nasce |
 |---|---|---|---|
 | `LOGIN_OK` | aviso | volume | login com senha aceito (D4, gancho da sessão, com `userId` e `origem`; nunca o e-mail) |
+| `LOGIN_SENHA_OK` | aviso | volume | senha aceita com TOTP cadastrado: sessão provisória aguardando o código (`motivo: aguardando_fator`); muitos sem `MFA_VERIFICADO` em seguida indicam senha vazada (D4 PR 3a) |
 | `LOGIN_FALHOU` | aviso | volume | login recusado (montagem do Better Auth; sem dizer se a conta existe) |
 | `LOGOUT` | aviso | volume | sessão encerrada no servidor (logout, prazo absoluto de 12 h ou conta inativa) |
 | `LOGIN_BLOQUEADO` | alto | imediato | login recusado pelo bloqueio de 5 falhas em 15 min por e-mail (30 por origem); resposta igual à da senha errada (D4 PR 2) |
@@ -46,6 +47,9 @@ O log de segurança **não substitui** a trilha. Um acesso negado, por exemplo, 
 | `MFA_VERIFICADO` | aviso | volume | código do TOTP aceito (`motivo`: login em duas etapas, reverificação ou cadastro) |
 | `MFA_FALHOU` | aviso | volume | código errado, código reutilizado ou senha errada no cadastro do fator |
 | `MFA_BLOQUEADO` | alto | imediato | segundo fator bloqueado por 5 falhas em 15 min por pessoa (30 por origem) |
+| `RECUPERACAO_EMITIDA` | aviso | volume | admin emitiu token de recuperação de senha ou de fator (D4 PR 3b-2) |
+| `RECUPERACAO_USADA` | alto | imediato | token de recuperação usado: senha trocada ou fator removido (D4 PR 3b-2) |
+| `RECUPERACAO_TETO` | alto | imediato | admin bateu no teto de 10 tokens de recuperação em 24 h (`motivo: teto_diario`); sinal de abuso (fila do #173) |
 | `SENHA_VAZADA_RECUSADA` | aviso | volume | senha nova recusada por aparecer na base de senhas vazadas (k-anonimato, R15) |
 | `CONFERENCIA_DE_SENHA_INDISPONIVEL` | alto | volume | base de senhas vazadas fora do ar; a troca seguiu sem a conferência |
 | `SESSAO_INVALIDA` | aviso | volume | guard de sessão (401) |
@@ -78,3 +82,7 @@ Severidade `aviso` sai como `warn`; `alto` e `crítico` saem como `error`. `RATE
 - **`origem` nos eventos do portal** (o do webhook já sai com `origem`) e testes de emissão nos módulos que ainda não têm (webhook, vigilâncias, exportação). O rate limit e o guard já têm teste.
 - **Correlação por requisição:** um id de requisição em todas as linhas (E9 da revisão da equipe).
 - **Front (site e app):** o `no-console` do web e o envio de erros do navegador sem dado pessoal ficam com a frente de front (L6 da triagem de 04/11).
+
+## Chave do pseudônimo de origem (B9, 11/11/2026)
+
+O campo `origem` é um HMAC do IP com a chave do uso `origem`, derivada da `RATE_LIMIT_HASH_KEY` por HKDF. Ele não usa mais a raiz direto. A correlação de origem entre linhas de antes e de depois do deploy do B9, ou de uma rotação do uso `origem`, não é possível. O horário fica no registro de incidentes.
