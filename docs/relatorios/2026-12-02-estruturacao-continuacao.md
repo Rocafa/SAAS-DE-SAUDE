@@ -386,3 +386,11 @@ Nenhuma aprovação chegou entre 02/12 e 07/12, e a `main` não andou. Segui pel
 - **Quando o #259 entrar,** o `update-branch` do #257 e do #258 leva a correção às integrações. No #258, o ajudante também cobre o caso `daPlataforma` do `jobs.rls`, que não muda.
 
 **Ordem de merge:** #253 → #242 → #189 → **#259** → #257 → #258 → Passo 3 da §5. O #259 é pequeno e independente, então pode entrar em qualquer ponto, de preferência antes das integrações.
+
+### 13.1 Conferência dos Passos 3 e 6 (mesma noite)
+
+- **`main` parada** em `d681ace`. Nenhuma aprovação nova. O #258 está limpo, esperando o #257. No #259, a única falha é a auditoria (`cross-spawn`), como em todo PR até o #253 entrar.
+- **Pares "base + correção" do Passo 3 e do Passo 6:** as correções são nossas e estão limpas (#228 → #216, #234 → #220, #229 → #219, #231 → #222, #233 → #227). O merge delas, porém, **muda as branches dos PRs do @Lopesloro**, e a regra combinada é não mexer nos PRs dele. **Ficam para ele aceitar** (ou para a gente fazer com o aval explícito dele). O #230 já está fechado, porque o #233 o inclui.
+- **#232** (correção do #213, nossa): falha só na auditoria de dependências. O alerta do CodeQL já foi corrigido. Nada a fazer até o #253.
+- **#153 e #154** (nossos, atrás da `main`): não atualizei agora, porque o CI cairia na mesma auditoria. Atualizar depois do #253, junto com o resto.
+- **Conclusão:** acabou o trabalho da Fase 0 que dispensa aprovação. O próximo passo depende do @Lopesloro: **aprovar o #253**, que destrava a auditoria em todos os PRs, e aceitar as correções dos pares.
