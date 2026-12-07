@@ -357,3 +357,20 @@ O roadmap põe o M1 nas semanas 7–14 do MVP (nov/2026 → jun/2027). Pelo cód
 - O único alerta aberto do Dependabot na `main` é o `minimatch` (GHSA-g3hv-75wg-m249, moderado), e o **#189** já o corrige.
 - As falhas restantes no #250, #251 e #252 são todas da auditoria (`cross-spawn`). Rodar de novo não adianta antes do #253 entrar.
 - Issues abertas (11) conferidas contra a `main` e os PRs: todas têm PR em andamento ou dependem de um PR do @Lopesloro. A #180 (item 1, rota `GET /atendimentos/do-agendamento/:id`) já está na `main`; os itens 2 a 4 dependem do #158, que é dele. **Não há issue livre para começar sem colidir com trabalho aberto.**
+
+## 12. Log de 06–07/12: pilha do login juntada em 2 PRs de integração (Passo 5)
+
+Nenhuma aprovação chegou entre 02/12 e 07/12, e a `main` não andou. Segui pelo que a Fase 0 permite sem aprovação: o Passo 5, que junta a pilha.
+
+| PR | O quê | Verificação local (Postgres 16 limpo) |
+|---|---|---|
+| **#257** → `main` | **Integração 1:** login 3a, 3b e 3c sem a abertura (#155, #156, #159, #171, #173, #175, #176, #177, #178, #179). O topo (`eng/hmac-por-uso`) já continha a pilha toda; foi só juntar a `main`, sem conflito | lint, typecheck e testes 10/10 (API 1168, web 413, shared 27); RLS **35 arquivos, 847 de 847**; migrações até a 0073 |
+| **#258** → #257 | **Integração 2:** provisionamento e admin único (#190, #195, #199, #203, #204, #240, #205, #206, #207, #208, #238, #239, #241). A pilha tinha elos desatualizados (#190, #199, #204, #239); juntei em ordem, de baixo para cima. Dois conflitos: imports em `crypto.rls.test.ts` e o runbook da troca do admin (ficou a versão do #240, com a infra pronta) | lint, typecheck e testes 10/10 (API 1261, web 425, shared 27); RLS **40 arquivos, 932 de 932**; migrações até a 0082 |
+
+- Cada um dos 23 PRs incluídos recebeu um comentário apontando para o #257 ou o #258. Ficam abertos até a integração entrar; aí são fechados.
+- **Ficam de fora:** o #174 (abertura do login, que segue desligado até o checklist B1–B8) e o #182 (do @Lopesloro, com pedido de mudança).
+- **Teste instável que já existe na `main`:** o `jobs.rls.test.ts` conta exatamente 2 trilhas do job `portal-titular-menor` por clínica. Só que o `portal.rls.test.ts` roda esse job em todas as clínicas do banco ao mesmo tempo e, às vezes, pega as clínicas do outro arquivo. Falhou 1 vez em 2 rodadas completas e passa sempre isolado. Correção sugerida: o teste de jobs passa a filtrar a trilha pela própria execução, ou o do portal roda o job só nas próprias clínicas.
+
+**Efeito na fila:** 23 PRs viram 2. Com o #253, o #242 e o #189 mesclados, e depois o #257 e o #258, a fila cai de 71 para 43 PRs abertos.
+
+**Ordem de merge atualizada:** #253 → #242 → #189 → #257 → #258 (com o `update-branch` entre cada um) → Passo 3 da §5.
