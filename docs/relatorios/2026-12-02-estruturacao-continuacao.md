@@ -416,3 +416,12 @@ Nenhuma aprovação chegou entre 02/12 e 07/12, e a `main` não andou. Segui pel
 - O @Lopesloro já está marcado como revisor no #253, no #242, no #259, no #257, no #258 e no #250. O #189 está aprovado, só atrás da `main`.
 - **Trabalho sem aprovação: esgotado.** O que resta da Fase 0 é merge (precisa de aprovação), aceite das correções nas branches do @Lopesloro (depende dele) ou documento que só fecha no fim da Fase 0.
 - **Ao voltar:** se o #253 estiver aprovado, mesclar e seguir a ordem do topo da `fila.md`, com `update-branch` entre cada merge. Depois do #257 e do #258, fechar os 23 PRs incluídos e rebasear o #174.
+
+### 13.4 Demonstração das telas, rodando local (07/12)
+
+- **O modo de desenvolvimento do front não sobe na `main`** (`pnpm --filter @plataforma/web dev`). Aparece "Module not found: Can't resolve './api-portal.js'". Com `--webpack`, o erro vira "'./ids.js'".
+  - **Causa:** no modo de desenvolvimento, o `packages/shared` aponta para o `src` em TypeScript, cujos imports terminam em `.js`, e o Next não converte esse final para `.ts`.
+  - **O #217 (@Lopesloro, aprovado) corrige isso.** Ele entra no Passo 6.
+  - O CI não pega o problema porque o E2E roda sobre o build de produção.
+- **Como ver as telas hoje:** `pnpm --filter "@plataforma/web..." build` e depois `pnpm --filter @plataforma/web start`, na porta 3005. O build passou, com as 32 rotas e o "checar-cinza" OK.
+- **Conferido no navegador, em modo demonstração (dados fictícios):** Hoje, Agenda (dia, semana, por profissional e lista de espera), Pacientes, Financeiro (recebido hoje por forma de pagamento e o que falta receber) e o Portal do paciente (confirmar presença, documentos, dados e direitos). Tudo abriu sem erro.
