@@ -1,0 +1,32 @@
+/** Número grande de painel (32 px, algarismos tabulares). Com `href`, o cartão inteiro vira link. */
+import Link from 'next/link';
+import type { ReactNode } from 'react';
+import { cn } from '@/lib/utils';
+
+export function NumeroPainel({
+  rotulo,
+  valor,
+  detalhe,
+  href,
+}: {
+  rotulo: string;
+  valor: ReactNode;
+  detalhe?: ReactNode;
+  href?: string;
+}) {
+  const corpo = (
+    <>
+      <span className="block text-[0.95rem] font-bold text-texto-suave">{rotulo}</span>
+      <span className="mt-1 block text-[1.78rem] font-bold leading-none tabular-nums">{valor}</span>
+      {detalhe && <span className="mt-1.5 block text-[0.85rem] text-texto-suave">{detalhe}</span>}
+    </>
+  );
+  const classe = 'block min-h-12 rounded-xl border border-borda/40 bg-superficie p-4 shadow-[var(--sombra-cartao)]';
+  return href ? (
+    <Link href={href} className={cn(classe, 'no-underline hover:border-marca')}>
+      {corpo}
+    </Link>
+  ) : (
+    <div className={classe}>{corpo}</div>
+  );
+}
