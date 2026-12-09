@@ -59,13 +59,20 @@ export default function PaginaGuias() {
 
   return (
     <>
-      <Titulo descricao="Autorizações do convênio: quantas sessões e até quando. O envio eletrônico (TISS) entra na Fase 2.">Guias de convênio</Titulo>
-      {!aberto ? (
-        <Botao tamanho="grande" onClick={() => setAberto(true)} className="mb-6">
-          <Plus aria-hidden />
-          Cadastrar guia
-        </Botao>
-      ) : (
+      <Titulo
+        descricao="Autorizações do convênio: quantas sessões e até quando. O envio eletrônico (TISS) entra na Fase 2."
+        acao={
+          !aberto && (
+            <Botao onClick={() => setAberto(true)}>
+              <Plus aria-hidden />
+              Cadastrar guia
+            </Botao>
+          )
+        }
+      >
+        Guias de convênio
+      </Titulo>
+      {aberto && (
         <form onSubmit={salvar} noValidate className="mb-8 grid max-w-2xl gap-4 cartao p-4 sm:grid-cols-2">
           <div className="flex flex-col gap-2 sm:col-span-2">
             <label htmlFor="guia-paciente" className="font-bold">

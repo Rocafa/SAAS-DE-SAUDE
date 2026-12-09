@@ -28,7 +28,7 @@ function TrocarUsuario() {
             type="button"
             aria-pressed={usuario?.id === u.id}
             onClick={() => entrarComo(u.id)}
-            className={cn('min-h-14 rounded-md border-2 px-4 text-left', usuario?.id === u.id ? 'border-borda-forte bg-principal font-bold text-principal-texto' : 'border-borda')}
+            className={cn('cartao-link min-h-14 px-4 text-left', usuario?.id === u.id && 'border-marca bg-marca-suave font-bold text-marca')}
           >
             {u.nome}
           </button>

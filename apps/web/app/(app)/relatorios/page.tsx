@@ -37,14 +37,14 @@ export default function PaginaRelatorios() {
   return (
     <>
       <Titulo descricao="Quanto se atendeu, quantos faltaram e quanto entrou.">Relatórios</Titulo>
-      <div role="group" aria-label="Período" className="mb-6 flex flex-wrap gap-2">
+      <div role="group" aria-label="Período" className="mb-6 inline-flex flex-wrap gap-1 rounded-xl bg-superficie-2 p-1">
         {PERIODOS.map((x) => (
           <button
             key={x.id}
             type="button"
             aria-pressed={p === x.id}
             onClick={() => setP(x.id)}
-            className={cn('min-h-12 rounded-md border-2 px-4', p === x.id ? 'border-borda-forte bg-principal font-bold text-principal-texto' : 'border-borda')}
+            className={cn('min-h-12 rounded-lg px-4', p === x.id ? 'bg-marca font-bold text-principal-texto' : 'text-texto hover:bg-superficie')}
           >
             {x.rotulo}
           </button>

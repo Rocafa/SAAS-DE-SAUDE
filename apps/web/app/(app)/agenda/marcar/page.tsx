@@ -387,7 +387,7 @@ function FormularioMarcar() {
                     </label>
                     <input id={ids.vezes} type="number" inputMode="numeric" min={2} max={52} value={vezes} onChange={(e) => setVezes(e.target.value)} className={CAMPO} />
                     <label className="flex min-h-12 items-center gap-3 font-bold">
-                      <input type="checkbox" checked={pacote} onChange={(e) => setPacote(e.target.checked)} className="size-6 accent-[var(--texto)]" />
+                      <input type="checkbox" checked={pacote} onChange={(e) => setPacote(e.target.checked)} className="size-6 accent-[var(--marca)]" />
                       Faz parte de um pacote (controla o saldo de sessões)
                     </label>
                   </div>

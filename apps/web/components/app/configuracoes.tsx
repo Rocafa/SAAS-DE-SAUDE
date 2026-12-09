@@ -277,7 +277,7 @@ function SecaoHorarios() {
         <legend className="mb-2 font-bold">Dias de atendimento</legend>
         {DIAS.map((d, i) => (
           <label key={d} className="flex min-h-12 items-center gap-3">
-            <input type="checkbox" checked={dias[i]} onChange={(e) => setDias((x) => x.map((v, k) => (k === i ? e.target.checked : v)))} className="size-6 accent-[var(--texto)]" />
+            <input type="checkbox" checked={dias[i]} onChange={(e) => setDias((x) => x.map((v, k) => (k === i ? e.target.checked : v)))} className="size-6 accent-[var(--marca)]" />
             {d}
           </label>
         ))}
@@ -435,7 +435,7 @@ function SecaoPrivacidade() {
             </Campo>
             <p className="text-texto-suave">Na demonstração, use 123456.</p>
             <label className="flex min-h-12 items-start gap-3">
-              <input type="checkbox" checked={ciente} onChange={(e) => setCiente(e.target.checked)} className="mt-1 size-6 shrink-0 accent-[var(--texto)]" />
+              <input type="checkbox" checked={ciente} onChange={(e) => setCiente(e.target.checked)} className="mt-1 size-6 shrink-0 accent-[var(--marca)]" />
               <span>Estou ciente de que o arquivo tem dados de saúde protegidos por sigilo profissional e vou guardá-lo com segurança.</span>
             </label>
             {erro && <p role="alert" className="font-bold">⚠ {erro}</p>}

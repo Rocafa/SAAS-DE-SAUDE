@@ -95,8 +95,8 @@ export default function PaginaPacientes() {
                   <Avatar nome={nomeExibido(p)} />
                   <span className="flex min-w-0 flex-1 flex-col">
                     <span className="truncate text-lg font-bold">{nomeExibido(p)}</span>
-                    <span className="truncate text-[0.95rem] text-texto-suave">
-                      {idade(p.nascimento, hoje)} anos · {p.telefone}
+                    <span className="text-[0.95rem] text-texto-suave">
+                      {idade(p.nascimento, hoje)} anos · <span className="whitespace-nowrap">{p.telefone}</span>
                     </span>
                   </span>
                   {!p.ativo && <span className="rounded-full bg-superficie-2 px-2.5 text-[0.9rem] font-bold">Inativo</span>}

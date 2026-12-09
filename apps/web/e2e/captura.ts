@@ -52,5 +52,7 @@ export async function capturar(page: Page, info: TestInfo, nome: string, opcoes:
   })();
   await conferido;
   mkdirSync(PASTA_CAPTURAS, { recursive: true });
+  // Página inteira a partir do topo: com a tela rolada, a barra superior (sticky) sairia no meio da foto.
+  await page.evaluate(() => window.scrollTo(0, 0));
   await page.screenshot({ path: `${PASTA_CAPTURAS}${info.project.name}-${nome}.png`, fullPage: opcoes.fullPage ?? true });
 }

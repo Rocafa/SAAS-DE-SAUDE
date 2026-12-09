@@ -138,9 +138,9 @@ function Documentos() {
             {permitidos.map((t) => (
               <label
                 key={t.id}
-                className={cn('flex min-h-14 items-center gap-3 rounded-md border-2 px-4 text-lg', tipoAtual === t.id ? 'border-borda-forte font-bold' : 'border-borda')}
+                className={cn('cartao-link flex min-h-14 cursor-pointer items-center gap-3 px-4 text-lg', tipoAtual === t.id && 'border-marca bg-marca-suave font-bold')}
               >
-                <input type="radio" name="tipo" value={t.id} checked={tipoAtual === t.id} onChange={() => setTipo(t.id)} className="size-6 accent-[var(--texto)]" />
+                <input type="radio" name="tipo" value={t.id} checked={tipoAtual === t.id} onChange={() => setTipo(t.id)} className="size-6 accent-[var(--marca)]" />
                 {t.rotulo}
               </label>
             ))}
@@ -193,7 +193,7 @@ function Documentos() {
                 </p>
                 <input id="doc-cid" value={cid} onChange={(e) => setCid(e.target.value)} aria-describedby="doc-cid-ajuda" className={CAMPO} />
                 <label className="flex min-h-12 items-center gap-3 font-bold">
-                  <input type="checkbox" checked={autorizouCid} onChange={(e) => setAutorizouCid(e.target.checked)} className="size-6 accent-[var(--texto)]" />
+                  <input type="checkbox" checked={autorizouCid} onChange={(e) => setAutorizouCid(e.target.checked)} className="size-6 accent-[var(--marca)]" />
                   O paciente autorizou incluir o CID
                 </label>
               </div>
@@ -244,7 +244,7 @@ function Documentos() {
           <h2 id="t-previa" className="text-lg font-bold">
             Prévia
           </h2>
-          <div data-imprimir className="flex min-h-96 flex-col gap-6 rounded-md border-2 border-borda-forte bg-white p-8 text-black">
+          <div data-imprimir className="flex min-h-96 flex-col gap-6 rounded-xl border border-borda/40 bg-white p-8 text-black shadow-[0_12px_32px_-12px_rgba(16,21,21,0.35)]">
             <p className="text-center font-bold uppercase tracking-wide">{clinica?.nome}</p>
             <h3 className="text-center text-xl font-bold">{TIPOS.find((t) => t.id === tipoAtual)?.rotulo}</h3>
             <p className="flex-1 whitespace-pre-wrap" data-testid="texto-documento">

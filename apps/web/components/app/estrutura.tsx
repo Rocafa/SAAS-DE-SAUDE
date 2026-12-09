@@ -75,7 +75,9 @@ function EstruturaInterna({ children, foco }: { children: ReactNode; foco: boole
   const [densidade, mudarDensidade] = useDensidade();
 
   return (
-    <div className={cn('min-h-dvh', !foco && 'md:pl-60')}>
+    // Grade de 2 colunas no computador: a coluna do menu acompanha a altura da página inteira e o menu fica
+    // preso no topo (sticky) ao rolar.
+    <div className={cn('min-h-dvh', !foco && 'md:grid md:grid-cols-[15rem_minmax(0,1fr)]')}>
       <a
         href='#conteudo'
         className='sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[80] focus:rounded-md focus:bg-fundo focus:p-3 focus:font-bold'
@@ -83,10 +85,8 @@ function EstruturaInterna({ children, foco }: { children: ReactNode; foco: boole
         Pular para o conteúdo
       </a>
 
-      <nav
-        aria-label='Menu principal'
-        className={cn('fixed inset-y-0 left-0 z-30 hidden w-60 flex-col gap-1 border-r border-borda/40 bg-superficie p-3', !foco && 'md:flex')}
-      >
+      <div className={cn('hidden border-r border-borda/40 bg-superficie', !foco && 'md:block')}>
+      <nav aria-label='Menu principal' className='sticky top-0 z-30 flex h-dvh flex-col gap-1 overflow-y-auto p-3'>
         <div className='mb-3 flex items-center gap-3 px-2 pb-3 pt-2'>
           <span aria-hidden className='grid size-10 shrink-0 place-items-center rounded-xl bg-marca text-principal-texto'>
             <HeartPulse className='size-6' />
@@ -125,6 +125,7 @@ function EstruturaInterna({ children, foco }: { children: ReactNode; foco: boole
           </button>
         </div>
       </nav>
+      </div>
 
       <div className={espacoInferior(foco)}>
         {!online && <SemInternet />}

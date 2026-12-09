@@ -191,7 +191,7 @@ export default function HomePage() {
         </section>
 
         <section className="mx-auto w-full max-w-6xl px-4 pb-16 md:px-8">
-          <div className="flex flex-col items-start gap-5 rounded-2xl bg-marca p-8 text-principal-texto md:flex-row md:items-center md:justify-between md:p-10">
+          <div className="flex flex-col items-start gap-5 rounded-2xl bg-marca p-8 text-principal-texto md:flex-row dark:bg-marca-suave dark:text-texto md:items-center md:justify-between md:p-10">
             <div>
               <h2 className="text-[1.6rem]">Veja funcionando agora</h2>
               <p className="mt-1">Sem cadastro: abra a demonstração e use como se fosse a sua clínica.</p>

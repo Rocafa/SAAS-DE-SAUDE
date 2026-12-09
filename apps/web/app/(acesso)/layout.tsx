@@ -17,7 +17,7 @@ export default function LayoutAcesso({ children }: { children: ReactNode }) {
         Aguarda a decisão de login (D4): este acesso é de demonstração. Qualquer e-mail entra; o código é 123456.
       </p>
       <div className="grid flex-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
-        <aside aria-label="Sobre a plataforma" className="hidden flex-col justify-between gap-10 bg-marca p-12 text-principal-texto lg:flex">
+        <aside aria-label="Sobre a plataforma" className="hidden flex-col justify-between gap-10 bg-marca p-12 text-principal-texto lg:flex dark:bg-marca-suave dark:text-texto">
           <Link href="/" className="w-fit no-underline">
             <Marca tamanho="grande" invertida />
           </Link>
