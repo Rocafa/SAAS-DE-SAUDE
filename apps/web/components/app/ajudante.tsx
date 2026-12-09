@@ -14,6 +14,9 @@ import {
   ArrowLeft,
   BookOpen,
   CalendarDays,
+  Clock,
+  ListChecks,
+  Lock,
   FileText,
   Hand,
   Mic,
@@ -31,6 +34,8 @@ import { acharAcao } from '@/lib/ajudante/acoes';
 import { buscar, type Grupo, type Resultado } from '@/lib/ajudante/busca';
 import type { Artigo } from '@/lib/ajudante/catalogo';
 import { ehPerfilClinico } from '@/lib/prontuario';
+import { paraIsoLocal } from '@/lib/ajudante/datas';
+import { EVENTO_ABRIR_AJUDANTE } from './barra-superior';
 import { useDados } from './dados';
 import { useExecutor } from './executor';
 
@@ -42,6 +47,35 @@ const ICONE_GRUPO: Record<Grupo, typeof Zap> = {
   Configurações: Settings,
   Ajuda: BookOpen,
 };
+
+/** Nome mostrado de cada grupo da busca (a busca em si não muda). */
+const ROTULO_GRUPO: Record<Grupo, string> = {
+  Fazer: 'Ações',
+  Pacientes: 'Pacientes',
+  Agenda: 'Agenda',
+  Páginas: 'Telas',
+  Configurações: 'Configurações',
+  Ajuda: 'Ajuda',
+};
+
+/**
+ * Últimas escolhas, só na memória desta aba (somem ao recarregar). De propósito NÃO usa armazenamento
+ * do navegador: a trava de privacidade (lib/privacidade.test.ts) proíbe guardar o que se digita aqui.
+ */
+interface Recente {
+  titulo: string;
+  rota?: string;
+}
+const MAX_RECENTES = 5;
+let recentesDaAba: Recente[] = [];
+
+function lerRecentes(): Recente[] {
+  return recentesDaAba;
+}
+
+function guardarRecente(r: Recente) {
+  recentesDaAba = [r, ...recentesDaAba.filter((x) => x.titulo !== r.titulo)].slice(0, MAX_RECENTES);
+}
 
 const SUGESTOES = [
   'agenda de amanhã',
@@ -59,12 +93,33 @@ function campoDeTexto(t: EventTarget | null): boolean {
 
 export function Ajudante() {
   const router = useRouter();
-  const { pacientes, agendamentos, usuario } = useDados();
+  const { api, pacientes, agendamentos, usuario } = useDados();
   const { executar } = useExecutor();
   const [aberto, setAberto] = useState(false);
   const [texto, setTexto] = useState('');
   const [escolhido, setEscolhido] = useState<Resultado | null>(null);
   const [artigo, setArtigo] = useState<Artigo | null>(null);
+  const [pendencias, setPendencias] = useState<{ id: string; texto: string; rota: string }[]>([]);
+  const [recentes, setRecentes] = useState<Recente[]>([]);
+
+  useEffect(() => {
+    const abrir = () => setAberto(true);
+    window.addEventListener(EVENTO_ABRIR_AJUDANTE, abrir);
+    return () => window.removeEventListener(EVENTO_ABRIR_AJUDANTE, abrir);
+  }, []);
+
+  useEffect(() => {
+    if (!aberto) return;
+    setRecentes(lerRecentes());
+    let vivo = true;
+    api
+      .pendenciasDoDia(paraIsoLocal(new Date()))
+      .then((p) => vivo && setPendencias(p.slice(0, 4)))
+      .catch(() => vivo && setPendencias([]));
+    return () => {
+      vivo = false;
+    };
+  }, [aberto, api]);
 
   useEffect(() => {
     const atalho = (e: KeyboardEvent) => {
@@ -99,7 +154,13 @@ export function Ajudante() {
     [texto, pacientes, agendamentos, usuario],
   );
 
+  const irPara = (rota: string) => {
+    fechar();
+    router.push(rota);
+  };
+
   const escolher = (r: Resultado) => {
+    guardarRecente({ titulo: r.titulo, rota: r.rota });
     if (r.artigo) return setArtigo(r.artigo);
     if (r.acaoId) return setEscolhido(r);
     if (r.rota) {
@@ -123,7 +184,7 @@ export function Ajudante() {
         tamanho="grande"
         onClick={() => setAberto(true)}
         aria-keyshortcuts="Control+K Meta+K /"
-        className="fixed bottom-24 right-4 z-40 rounded-full shadow-[0_0_0_4px_var(--fundo),0_6px_0_4px_var(--texto)] md:bottom-6 md:right-6"
+        className="fixed bottom-24 right-4 z-40 rounded-full shadow-lg md:bottom-6 md:right-6"
         data-testid="abrir-ajudante"
       >
         <Sparkles aria-hidden />
@@ -132,14 +193,14 @@ export function Ajudante() {
 
       <Dialog.Root open={aberto} onOpenChange={(a) => (a ? setAberto(true) : fechar())}>
         <Dialog.Portal>
-          <Dialog.Overlay className="fixed inset-0 z-50 bg-black/60" />
+          <Dialog.Overlay className="fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px]" />
           <Dialog.Content
             aria-describedby="ajudante-dica"
-            className="fixed inset-x-0 top-0 z-50 mx-auto flex max-h-[100dvh] w-full max-w-2xl flex-col overflow-hidden border-[3px] border-borda-forte bg-fundo md:top-[8vh] md:max-h-[84vh] md:rounded-xl"
+            className="fixed inset-x-0 top-0 z-50 mx-auto flex max-h-[100dvh] w-full max-w-2xl flex-col overflow-hidden border border-borda/40 bg-superficie shadow-2xl md:top-[10vh] md:max-h-[80vh] md:rounded-2xl"
           >
-            <div className="flex items-center justify-between gap-2 border-b-2 border-borda px-4 py-3">
+            <div className="flex items-center justify-between gap-2 border-b border-borda/40 px-4 py-3">
               <Dialog.Title className="flex items-center gap-2 text-xl font-bold">
-                <Sparkles aria-hidden className="size-6" />
+                <Sparkles aria-hidden className="size-6 text-marca" />
                 Ajudante
               </Dialog.Title>
               <Dialog.Close asChild>
@@ -156,7 +217,7 @@ export function Ajudante() {
               <EscolherModo resultado={escolhido} rodar={rodar} voltar={() => setEscolhido(null)} />
             ) : (
               <Command shouldFilter={false} loop label="O que você precisa?" className="flex min-h-0 flex-1 flex-col">
-                <div className="flex items-center gap-2 border-b-2 border-borda p-3">
+                <div className="flex items-center gap-2 border-b border-borda/40 p-3">
                   <Command.Input
                     autoFocus
                     value={texto}
@@ -165,7 +226,7 @@ export function Ajudante() {
                     aria-label="O que você precisa?"
                     autoComplete="off"
                     spellCheck={false}
-                    className="min-h-14 flex-1 rounded-md border-2 border-borda-forte bg-fundo px-4 text-lg placeholder:text-texto-suave"
+                    className="min-h-14 flex-1 rounded-xl border-2 border-marca bg-superficie px-4 text-lg placeholder:text-texto-suave"
                   />
                   <Botao
                     variante="suave"
@@ -182,6 +243,31 @@ export function Ajudante() {
                   Use as setas ↑ ↓ e Enter. O Ajudante nunca grava nada sozinho. Voz desligada por enquanto.
                 </p>
                 <Command.List label="Resultados" className="min-h-0 flex-1 overflow-y-auto px-2 pb-4">
+                  {!texto && pendencias.length > 0 && (
+                    <Command.Group heading="Sugestões" className={CLASSE_GRUPO}>
+                      {pendencias.map((p) => (
+                        <Command.Item key={p.id} value={`pendencia-${p.id}`} onSelect={() => irPara(p.rota)} className={CLASSE_ITEM}>
+                          <ListChecks aria-hidden className="size-6 shrink-0 text-marca" />
+                          <span className="font-bold">{p.texto}</span>
+                        </Command.Item>
+                      ))}
+                    </Command.Group>
+                  )}
+                  {!texto && recentes.length > 0 && (
+                    <Command.Group heading="Recentes" className={CLASSE_GRUPO}>
+                      {recentes.map((r) => (
+                        <Command.Item
+                          key={r.titulo}
+                          value={`recente-${r.titulo}`}
+                          onSelect={() => (r.rota ? irPara(r.rota) : setTexto(r.titulo))}
+                          className={CLASSE_ITEM}
+                        >
+                          <Clock aria-hidden className="size-6 shrink-0" />
+                          <span>{r.titulo}</span>
+                        </Command.Item>
+                      ))}
+                    </Command.Group>
+                  )}
                   {!texto && (
                     <Command.Group heading="Experimente escrever" className={CLASSE_GRUPO}>
                       {SUGESTOES.map((s) => (
@@ -203,7 +289,7 @@ export function Ajudante() {
                   {grupos.map((g) => {
                     const Icone = ICONE_GRUPO[g.grupo];
                     return (
-                      <Command.Group key={g.grupo} heading={g.grupo} className={CLASSE_GRUPO}>
+                      <Command.Group key={g.grupo} heading={ROTULO_GRUPO[g.grupo]} className={CLASSE_GRUPO}>
                         {g.itens.map((r) => (
                           <Command.Item key={r.id} value={r.id} onSelect={() => escolher(r)} className={CLASSE_ITEM}>
                             <Icone aria-hidden className="size-6 shrink-0" />
@@ -224,6 +310,10 @@ export function Ajudante() {
                 </Command.List>
               </Command>
             )}
+            <p className="flex items-center gap-2 border-t border-borda/40 bg-superficie-2 px-4 py-2 text-[0.85rem] text-texto-suave">
+              <Lock aria-hidden className="size-4 shrink-0" />
+              Tudo o que você digita fica neste aparelho.
+            </p>
           </Dialog.Content>
         </Dialog.Portal>
       </Dialog.Root>
@@ -235,7 +325,7 @@ const CLASSE_GRUPO =
   'pt-3 [&_[cmdk-group-heading]]:px-3 [&_[cmdk-group-heading]]:pb-1 [&_[cmdk-group-heading]]:text-[0.9rem] [&_[cmdk-group-heading]]:font-bold [&_[cmdk-group-heading]]:uppercase [&_[cmdk-group-heading]]:tracking-wide [&_[cmdk-group-heading]]:text-texto-suave';
 
 const CLASSE_ITEM =
-  'flex min-h-14 cursor-pointer items-center gap-3 rounded-md border-2 border-transparent px-3 py-2 data-[selected=true]:border-borda-forte data-[selected=true]:bg-superficie-2';
+  'flex min-h-14 cursor-pointer items-center gap-3 rounded-xl border-2 border-transparent px-3 py-2 data-[selected=true]:border-marca data-[selected=true]:bg-marca-suave';
 
 function EscolherModo({
   resultado,

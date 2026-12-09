@@ -113,4 +113,28 @@ test.describe('Ajudante', () => {
     await page.waitForTimeout(200);
     expect(mensagens.join('\n')).not.toMatch(/maria/i);
   });
+
+  test('abre pelo botão da barra superior e pelo Ctrl+K, e Esc fecha', async ({ page }) => {
+    await page.goto('/inicio');
+    const caixa = page.getByRole('combobox', { name: 'O que você precisa?' });
+    await page.getByRole('button', { name: /Buscar ou fazer/ }).click();
+    await expect(caixa).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(caixa).toBeHidden();
+    await page.keyboard.press('Control+k');
+    await expect(caixa).toBeFocused();
+    await expect(page.getByText('Tudo o que você digita fica neste aparelho')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(caixa).toBeHidden();
+  });
+
+  test('resultados vêm agrupados em Pacientes, Ações e Telas', async ({ page }) => {
+    await page.goto('/inicio');
+    const caixa = await abrirAjudante(page);
+    await caixa.fill('ana');
+    await expect(page.getByRole('group', { name: 'Pacientes' })).toBeVisible();
+    await caixa.fill('agenda');
+    await expect(page.getByRole('group', { name: 'Ações' })).toBeVisible();
+    await expect(page.getByRole('group', { name: 'Telas' })).toBeVisible();
+  });
 });
