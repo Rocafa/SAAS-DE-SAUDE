@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { criarApiFake } from './api/fake';
 import type { Agendamento, Guia, Recibo } from './api/tipos';
-import { aReceber, alertasGuia, periodo, resumoPeriodo, totalPorForma } from './financeiro';
+import { aReceber, alertasGuia, periodo, resumoPeriodo, totalPorForma, recibosRecentes } from './financeiro';
 
 const hoje = new Date(2026, 9, 12, 10);
 const ag = (id: string, data: string, status: Agendamento['status']): Agendamento => ({
@@ -75,5 +75,13 @@ describe('fake: pagamento e guia', () => {
     await expect(api.criarGuia({ pacienteId: 'p01', convenio: 'X', numero: '', sessoesAutorizadas: 10, validade: '2026-12-01' })).rejects.toThrow(/número da guia/);
     const g = await api.criarGuia({ pacienteId: 'p01', convenio: 'X', numero: '9', sessoesAutorizadas: 10, validade: '2026-12-01' });
     expect(g.sessoesUsadas).toBe(0);
+  });
+});
+
+describe('recibosRecentes', () => {
+  const rec = (id: string, data: string): Recibo => ({ id, agendamentoId: 'a', pacienteId: 'p', data, valor: 100, forma: 'pix' });
+  it('mais novo primeiro; no mesmo dia, o emitido por último vem antes', () => {
+    const lista = [rec('r9', '2026-12-08'), rec('r10', '2026-12-09'), rec('r11', '2026-12-09'), rec('r12', '2026-12-07')];
+    expect(recibosRecentes(lista, 3).map((r) => r.id)).toEqual(['r11', 'r10', 'r9']);
   });
 });

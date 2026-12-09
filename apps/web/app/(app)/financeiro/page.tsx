@@ -16,7 +16,7 @@ import { Carregando, Erro, Vazio } from '@/components/ui/estados';
 import { NumeroPainel } from '@/components/ui/numero-painel';
 import { formatarDia, paraIsoLocal } from '@/lib/ajudante/datas';
 import { nomeExibido, type Agendamento } from '@/lib/api/tipos';
-import { NOME_FORMA, aReceber, totalPorForma, type Forma } from '@/lib/financeiro';
+import { NOME_FORMA, aReceber, recibosRecentes, totalPorForma, type Forma } from '@/lib/financeiro';
 import { reais } from '@/lib/utils';
 import { indexarPorId } from '@/lib/indexar';
 
@@ -62,7 +62,7 @@ export default function PaginaFinanceiro() {
     });
   }
 
-  const recentes = [...recibos].sort((x, y) => y.data.localeCompare(x.data)).slice(0, 6);
+  const recentes = recibosRecentes(recibos, 6);
 
   return (
     <>

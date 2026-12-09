@@ -82,6 +82,10 @@ describe('contraste do texto AAA (>= 7:1)', () => {
     ['texto', 'superficie'],
     ['texto-suave', 'fundo'],
     ['texto-suave', 'superficie'],
+    // Colunas da sala de espera, botão "suave" e caixa do rascunho de IA.
+    ['texto', 'superficie-2'],
+    ['texto-suave', 'superficie-2'],
+    ['texto-suave', 'marca-suave'],
     ['principal-texto', 'marca'],
   ];
   for (const [tema, t] of temas) {

@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { Agendamento, ItemEspera, StatusAgendamento } from './api/tipos';
-import { montarSala, sugerirDaEspera } from './sala-espera';
+import { FUSO_PADRAO, montarSala, sugerirDaEspera } from './sala-espera';
 
-const AGORA = new Date(2026, 11, 9, 10, 20);
+// 10:20 em São Paulo (fuso padrão da sala), independente do fuso da máquina que roda o teste.
+const AGORA = new Date(Date.UTC(2026, 11, 9, 13, 20));
 
 function ag(id: string, hora: string, status: StatusAgendamento): Agendamento {
   return { id, pacienteId: `p${id}`, profissionalId: 'r1', tipoId: 't1', data: '2026-12-09', hora, minutos: 50, status, encaixe: false };
@@ -47,5 +48,25 @@ describe('sugerirDaEspera (vaga cancelada)', () => {
 
   it('sugere quem está esperando há mais tempo', () => {
     expect(sugerirDaEspera([item('2', '2026-12-05T10:00:00'), item('1', '2026-11-20T09:00:00')])?.id).toBe('1');
+  });
+});
+
+describe('montarSala no fuso da clínica (não no do aparelho)', () => {
+  // 13:20 em UTC = 10:20 em São Paulo (UTC-3) = 09:20 em Manaus (UTC-4), qualquer que seja o fuso do aparelho.
+  const instante = new Date(Date.UTC(2026, 11, 9, 13, 20));
+
+  it('São Paulo: chegou às 10:00, espera 20 min', () => {
+    const s = montarSala([ag('1', '10:00', 'chegou')], instante, 'America/Sao_Paulo');
+    expect(s.chegou[0]).toMatchObject({ esperaMin: 20, atencao: true });
+  });
+
+  it('Manaus: a mesma hora marcada 09:00 também dá 20 min', () => {
+    const s = montarSala([ag('1', '09:00', 'chegou')], instante, 'America/Manaus');
+    expect(s.chegou[0]).toMatchObject({ esperaMin: 20 });
+  });
+
+  it('o fuso padrão é o de São Paulo', () => {
+    expect(FUSO_PADRAO).toBe('America/Sao_Paulo');
+    expect(montarSala([ag('1', '10:00', 'chegou')], instante).chegou[0]?.esperaMin).toBe(20);
   });
 });

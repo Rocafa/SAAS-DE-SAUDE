@@ -6,7 +6,8 @@ import Link from 'next/link';
 import { useConsulta, useDados } from '@/components/app/dados';
 import { Titulo } from '@/components/app/estrutura';
 import { Botao } from '@/components/ui/botao';
-import { Carregando, Erro, Status, Vazio } from '@/components/ui/estados';
+import { Carregando, Erro, Vazio } from '@/components/ui/estados';
+import { SeloStatus } from '@/components/ui/selo-status';
 import { paraIsoLocal } from '@/lib/ajudante/datas';
 import { nomeExibido } from '@/lib/api/tipos';
 import { indexarPorId } from '@/lib/indexar';
@@ -68,7 +69,7 @@ export default function PaginaAtendimento() {
                     <span className="text-lg font-bold">{p ? nomeExibido(p) : 'Paciente'}</span>
                     <span className="text-[0.95rem] text-texto-suave">{consulta.dados.profissionais.get(g.profissionalId)?.nome}</span>
                   </span>
-                  <Status status={g.status} />
+                  <SeloStatus status={g.status} />
                   {registro && !assinado && <span className="rounded-sm border-2 border-dashed border-borda px-2 text-[0.9rem] font-bold">Rascunho</span>}
                   {profId === g.profissionalId && (
                     <Botao asChild variante={assinado ? 'contorno' : 'principal'} tamanho="pequeno">

@@ -6,11 +6,12 @@
  * Rascunho com IA: só aparece se a API tiver `rascunhoIA` (hoje, só a demonstração, com texto fixo e
  * fictício); nunca assina sem "Revisei o rascunho" (Res. CFM 2.454/2026 exige revisão humana).
  */
-import { CheckCircle2, FilePlus2, Lock, Maximize2, Minimize2, PenLine, ShieldCheck, Sparkles, Timer } from 'lucide-react';
+import { CheckCircle2, FilePlus2, Lock, Maximize2, Minimize2, PenLine, ShieldCheck, Sparkles } from 'lucide-react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { useConsulta, useDados } from '@/components/app/dados';
+import { Cronometro } from '@/components/app/cronometro';
 import { useAviso } from '@/components/app/desfazer';
 import { useModoFoco } from '@/components/app/estrutura';
 import { juntarRascunho, podeAssinar, RascunhoIA } from '@/components/app/rascunho-ia';
@@ -22,25 +23,6 @@ import { nomeExibido, type RascunhoIA as Rascunho, type Registro } from '@/lib/a
 import { MODELOS, ehPerfilClinico, faltasParaAssinar, modeloDoProfissional } from '@/lib/prontuario';
 
 const CAMPO = 'w-full rounded-xl border-2 border-borda bg-superficie p-3 text-lg focus:border-marca';
-
-/** Tempo desde que a tela abriu (só visual; não é gravado). */
-function Cronometro() {
-  const [inicio] = useState(() => Date.now());
-  const [agora, setAgora] = useState(() => Date.now());
-  useEffect(() => {
-    const t = setInterval(() => setAgora(Date.now()), 1000);
-    return () => clearInterval(t);
-  }, []);
-  const seg = Math.floor((agora - inicio) / 1000);
-  const mm = String(Math.floor(seg / 60)).padStart(2, '0');
-  const ss = String(seg % 60).padStart(2, '0');
-  return (
-    <span className="inline-flex items-center gap-2 rounded-full bg-superficie-2 px-3 py-1 font-bold tabular-nums" aria-label={`Tempo de atendimento: ${mm} minutos e ${ss} segundos`}>
-      <Timer aria-hidden className="size-5 text-marca" />
-      {mm}:{ss}
-    </span>
-  );
-}
 
 export default function PaginaAtender() {
   const { id } = useParams<{ id: string }>();

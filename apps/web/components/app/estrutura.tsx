@@ -41,6 +41,11 @@ function ativo(pathname: string, rota: string) {
  * Modo foco (atendimento): esconde o menu lateral e a barra inferior. A tela que quer foco liga com
  * `useModoFoco(true)`; ao sair da tela ele desliga sozinho.
  */
+/** Espaço sob o conteúdo para a barra inferior do celular; no modo foco a barra some, e o espaço também. */
+export function espacoInferior(foco: boolean): string {
+  return foco ? 'flex min-h-dvh flex-col pb-8 md:pb-28' : 'flex min-h-dvh flex-col pb-52 md:pb-28';
+}
+
 const ContextoFoco = createContext<{ foco: boolean; setFoco: (v: boolean) => void }>({ foco: false, setFoco: () => {} });
 
 export function useModoFoco(ligarAoAbrir: boolean) {
@@ -121,7 +126,7 @@ function EstruturaInterna({ children, foco }: { children: ReactNode; foco: boole
         </div>
       </nav>
 
-      <div className='flex min-h-dvh flex-col pb-52 md:pb-28'>
+      <div className={espacoInferior(foco)}>
         {!online && <SemInternet />}
         <BarraSuperior />
         <main id='conteudo' tabIndex={-1} className={cn('mx-auto w-full flex-1 px-4 py-6 md:px-8', foco ? 'max-w-7xl' : 'max-w-6xl')}>

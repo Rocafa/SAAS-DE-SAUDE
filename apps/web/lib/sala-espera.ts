@@ -16,17 +16,35 @@ export interface ItemSala {
 /** Quem chegou e espera mais que isto acende a atenção. */
 export const ESPERA_LONGA_MIN = 15;
 
-function minutosDesde(a: Agendamento, agora: Date): number {
-  const [ano, mes, dia] = a.data.split('-').map(Number);
-  const [h, m] = a.hora.split(':').map(Number);
-  const marcado = new Date(ano!, mes! - 1, dia!, h!, m!);
-  return Math.max(0, Math.floor((agora.getTime() - marcado.getTime()) / 60_000));
+/**
+ * Fuso das datas e horas da agenda. A API manda `data`/`hora` no fuso da clínica (contrato em
+ * packages/shared); enquanto a clínica não tiver o próprio campo de fuso, vale o de São Paulo.
+ */
+export const FUSO_PADRAO = 'America/Sao_Paulo';
+
+/** Relógio de parede de `instante` no `fuso`, como milissegundos "UTC" (só para comparar horários). */
+function relogioNoFuso(instante: Date, fuso: string): number {
+  const p = Object.fromEntries(
+    new Intl.DateTimeFormat('en-US', { timeZone: fuso, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })
+      .formatToParts(instante)
+      .map((x) => [x.type, Number(x.value)]),
+  ) as Record<string, number>;
+  return Date.UTC(p['year']!, p['month']! - 1, p['day']!, p['hour']!, p['minute']!);
 }
 
-export function montarSala(ags: Agendamento[], agora: Date): Record<ColunaSala, ItemSala[]> {
+function minutosDesde(a: Agendamento, agoraNaClinica: number): number {
+  const [ano, mes, dia] = a.data.split('-').map(Number);
+  const [h, m] = a.hora.split(':').map(Number);
+  const marcado = Date.UTC(ano!, mes! - 1, dia!, h!, m!);
+  return Math.max(0, Math.floor((agoraNaClinica - marcado) / 60_000));
+}
+
+/** `agora` é um instante real; a espera é medida no relógio da clínica (`fuso`), não no do aparelho. */
+export function montarSala(ags: Agendamento[], agora: Date, fuso: string = FUSO_PADRAO): Record<ColunaSala, ItemSala[]> {
+  const agoraNaClinica = relogioNoFuso(agora, fuso);
   const sala: Record<ColunaSala, ItemSala[]> = { a_caminho: [], chegou: [], em_atendimento: [], concluido: [] };
   for (const ag of [...ags].sort((x, y) => x.hora.localeCompare(y.hora))) {
-    const espera = minutosDesde(ag, agora);
+    const espera = minutosDesde(ag, agoraNaClinica);
     switch (ag.status) {
       case 'agendado':
       case 'confirmado':

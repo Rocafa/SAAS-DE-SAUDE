@@ -16,6 +16,7 @@ import { RiscoFalta } from '@/components/app/risco-falta';
 import { Carregando, Erro, Vazio } from '@/components/ui/estados';
 import { SeloStatus } from '@/components/ui/selo-status';
 import { idade } from '@/lib/agenda';
+import { historicoParaRisco } from '@/lib/risco-falta';
 import { cpfMascarado } from '@/lib/ajudante/busca';
 import { formatarDia, paraIsoLocal } from '@/lib/ajudante/datas';
 import { ehPerfilClinico } from '@/lib/prontuario';
@@ -123,7 +124,7 @@ export default function PaginaFicha() {
           <h1 className="text-[1.75rem] font-bold leading-tight">{nome}</h1>
           <span className="text-texto-suave">{idade(paciente.nascimento, new Date())} anos</span>
         </div>
-        <RiscoFalta historico={[...ags].sort((x, y) => `${x.data} ${x.hora}`.localeCompare(`${y.data} ${y.hora}`)).map((x) => x.status)} />
+        <RiscoFalta historico={historicoParaRisco(ags, paciente.id, new Date())} />
         {paciente.nomeSocial && (
           <p className="text-texto-suave">
             Nome social. Nome de registro: {paciente.nome} (use só em documentos oficiais).

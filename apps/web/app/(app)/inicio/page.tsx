@@ -16,15 +16,15 @@ import { paraIsoLocal } from '@/lib/ajudante/datas';
 import type { Agendamento, ItemEspera, Paciente, Profissional, Recibo, StatusAgendamento } from '@/lib/api/tipos';
 import { nomeExibido } from '@/lib/api/tipos';
 import { indexarPorId } from '@/lib/indexar';
+import { historicoParaRisco, JANELA_HISTORICO_DIAS } from '@/lib/risco-falta';
 import { montarSala, sugerirDaEspera } from '@/lib/sala-espera';
 import { reais } from '@/lib/utils';
 
-/**
- * Histórico usado no risco de falta: as consultas dos últimos 120 dias. SÓ na demonstração (parecer
+/*
+ * Histórico do risco de falta (JANELA_HISTORICO_DIAS, a mesma da ficha). SÓ na demonstração (parecer
  * LGPD R1): com a API real o navegador não recebe o histórico da clínica inteira; o risco virá
  * calculado pelo servidor, só para os pacientes do dia.
  */
-const DIAS_HISTORICO = 120;
 /** A tela Hoje se atualiza sozinha (sala de espera "ao vivo"). */
 const ATUALIZAR_MS = 30_000;
 
@@ -57,7 +57,7 @@ export default function PaginaInicio() {
   const acao = useAcao();
   const agora = useAgora();
   const dia = paraIsoLocal(agora);
-  const desde = demonstracao ? paraIsoLocal(new Date(agora.getTime() - DIAS_HISTORICO * 86_400_000)) : dia;
+  const desde = demonstracao ? paraIsoLocal(new Date(agora.getFullYear(), agora.getMonth(), agora.getDate() - JANELA_HISTORICO_DIAS)) : dia;
 
   const consulta = useConsulta<DadosHoje>(async (a) => {
     const [historico, pacientes, profissionais, pendencias, recibos, espera] = await Promise.all([
@@ -147,10 +147,6 @@ function ConteudoHoje({
   }
 
   const sala = montarSala(hoje, agora);
-  const porPaciente = new Map<string, StatusAgendamento[]>();
-  for (const a of [...historico].sort((x, y) => `${x.data} ${x.hora}`.localeCompare(`${y.data} ${y.hora}`))) {
-    porPaciente.set(a.pacienteId, [...(porPaciente.get(a.pacienteId) ?? []), a.status]);
-  }
   const faltaConfirmar = hoje.filter((a) => a.status === 'agendado');
   const faltas = hoje.filter((a) => a.status === 'faltou');
   const cancelada = hoje.find((a) => a.status === 'cancelado');
@@ -190,7 +186,7 @@ function ConteudoHoje({
         sala={sala}
         nome={nome}
         profissional={profissional}
-        historico={demonstracao ? (id) => porPaciente.get(id) ?? [] : undefined}
+        historico={demonstracao ? (id) => historicoParaRisco(historico, id, agora) : undefined}
         acoes={{ mudar }}
       />
 

@@ -71,3 +71,12 @@ export function periodo(nome: '7dias' | '30dias' | 'mes', hoje: Date): { de: str
   if (nome === 'mes') return { de: paraIsoLocal(new Date(hoje.getFullYear(), hoje.getMonth(), 1)), ate };
   return { de: paraIsoLocal(somarDias(hoje, nome === '7dias' ? -6 : -29)), ate };
 }
+
+/** Os `n` recibos mais novos; no mesmo dia, o emitido por último (mais adiante na lista) vem antes. */
+export function recibosRecentes(recibos: Recibo[], n: number): Recibo[] {
+  return recibos
+    .map((r, i) => ({ r, i }))
+    .sort((x, y) => y.r.data.localeCompare(x.r.data) || y.i - x.i)
+    .slice(0, n)
+    .map((x) => x.r);
+}
