@@ -225,6 +225,8 @@ export function criarApiFake(opcoes: OpcoesFake = {}): ApiClinica {
   let usuario: Usuario = opcoes.papel
     ? (USUARIOS.find((u) => u.papel === opcoes.papel) ?? { ...USUARIOS[0]!, papel: opcoes.papel })
     : USUARIOS[0]!;
+  /** Atendimentos com rascunho de IA ainda não revisado (vale mesmo antes de existir o registro). */
+  const iaPendente = new Set<string>();
   const registros: Registro[] = vazio
     ? []
     : agendamentos
@@ -567,11 +569,21 @@ export function criarApiFake(opcoes: OpcoesFake = {}): ApiClinica {
 
     rascunhoIA: (agendamentoId) => {
       const a = agendamentos.find((x) => x.id === agendamentoId);
+      iaPendente.add(agendamentoId);
+      const existente = registros.find((x) => x.agendamentoId === agendamentoId);
+      if (existente) existente.iaPendenteRevisao = true;
       const tipo = TIPOS.find((t) => t.id === a?.tipoId)?.nome ?? 'atendimento';
       return resposta({
         texto: `Rascunho fictício (${tipo.toLowerCase()}): paciente relata melhora desde a última sessão. Conduta mantida; reavaliar na próxima consulta.`,
         origem: 'demonstracao' as const,
       });
+    },
+
+    async marcarRascunhoRevisado(agendamentoId) {
+      iaPendente.delete(agendamentoId);
+      const r = registros.find((x) => x.agendamentoId === agendamentoId);
+      if (r) r.iaPendenteRevisao = false;
+      await resposta(null);
     },
 
     listarRegistros: (pacienteId) =>
@@ -593,6 +605,7 @@ export function criarApiFake(opcoes: OpcoesFake = {}): ApiClinica {
         if (a.status !== 'atendido') a.status = 'em_atendimento';
       }
       r.campos = { ...campos };
+      if (iaPendente.has(agendamentoId)) r.iaPendenteRevisao = true;
       return resposta(r);
     },
     async assinarRegistro(id) {
@@ -601,6 +614,7 @@ export function criarApiFake(opcoes: OpcoesFake = {}): ApiClinica {
       if (usuario.profissionalId !== r.profissionalId) throw new Error('Só o profissional do atendimento pode assinar.');
       const faltas = faltasParaAssinar(r.modelo, r.campos);
       if (faltas.length) throw new Error(faltas.join(' '));
+      if (r.iaPendenteRevisao) throw new Error('O texto tem rascunho da IA: marque “Revisei o rascunho” antes de assinar.');
       r.status = 'assinado';
       r.assinadoEm = hojeIso;
       const a = agendamentos.find((x) => x.id === r.agendamentoId);

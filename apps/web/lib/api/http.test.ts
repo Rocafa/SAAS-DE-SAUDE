@@ -5,6 +5,7 @@
  */
 import { describe, expect, it, vi } from 'vitest';
 import { criarApiHttp, ErroApi, JANELA_PADRAO, MENSAGENS, mensagemDeErro, RETRATO_TTL_MS } from './http';
+import { criarApiPortalHttp } from './portal-http';
 import { criarApi, lerConfigApi, paraIndice } from './selecionar';
 
 const BASE = 'http://127.0.0.1:3333';
@@ -683,6 +684,20 @@ describe('adaptador HTTP: erros', () => {
     const { fileURLToPath } = await import('node:url');
     const codigo = readFileSync(fileURLToPath(new URL('./http.ts', import.meta.url)), 'utf8').replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
     expect(codigo).not.toMatch(/\bconsole\.|localStorage|sessionStorage|indexedDB|document\.cookie|x-tenant|x-clinica/i);
+  });
+});
+
+describe('adaptador HTTP: recursos só de demonstração (trava do Guardião LGPD)', () => {
+  // NÃO remova sem parecer do Guardião LGPD: o rascunho de IA real depende das condições V1–V5 de
+  // docs/03-seguranca-lgpd/RIPD-ia-escriba.md, e "Quem acessou" precisa vir do log de auditoria imutável.
+  it('a API real não tem rascunho de IA', () => {
+    const api = criarApiHttp({ baseUrl: 'http://x' } as Parameters<typeof criarApiHttp>[0]);
+    expect('rascunhoIA' in api).toBe(false);
+  });
+
+  it('o portal real não tem "Quem acessou seu prontuário"', () => {
+    const portal = criarApiPortalHttp({ baseUrl: 'http://x', sessao: { tipo: 'dev', token: `ptl_${'a'.repeat(43)}` } });
+    expect('acessosAoProntuario' in portal).toBe(false);
   });
 });
 

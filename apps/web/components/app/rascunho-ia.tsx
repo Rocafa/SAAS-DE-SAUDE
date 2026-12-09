@@ -13,6 +13,11 @@ export function podeAssinar(campos: Record<string, string>, usouIA: boolean, rev
   return temTexto && (!usouIA || revisado);
 }
 
+/** Põe o rascunho no campo sem apagar o que o profissional já escreveu (entra depois, em outro parágrafo). */
+export function juntarRascunho(atual: string, rascunho: string): string {
+  return atual.trim() ? `${atual.trimEnd()}\n\n${rascunho}` : rascunho;
+}
+
 export function RascunhoIA({
   rascunho,
   revisado,

@@ -21,6 +21,7 @@ import type { ApiClinica } from '@/lib/api/cliente';
 import { textoDoErro } from '@/components/app/desfazer';
 import { JANELA_PADRAO } from '@/lib/api/http';
 import { criarApi, lerConfigApi, paraIndice, type ModoApi } from '@/lib/api/selecionar';
+import { limparRecentes } from './recentes';
 import type { Agendamento, Paciente, Usuario } from '@/lib/api/tipos';
 
 interface ContextoDados {
@@ -62,6 +63,7 @@ export function DadosProvider({ children }: { children: ReactNode }) {
   const apiRef = useRef<ApiClinica | null>(null);
 
   const limpar = useCallback(() => {
+    limparRecentes();
     apiRef.current?.esquecerCache?.();
     usuarioRef.current = null;
     setUsuario(null);
@@ -139,8 +141,15 @@ export function aoRecarregar<T>(atual: EstadoConsulta<T>, mesmaPergunta: boolean
   return atual.estado === 'pronto' && mesmaPergunta ? atual : { estado: 'carregando' };
 }
 
-/** Carrega dados com os estados de tela (carregando, erro com "Tentar de novo", pronto). */
-export function useConsulta<T>(carregar: (api: ApiClinica) => Promise<T>, deps: unknown[] = []): EstadoConsulta<T> {
+/**
+ * Carrega dados com os estados de tela (carregando, erro com "Tentar de novo", pronto).
+ * `recarga`: muda para buscar de novo em silêncio (mantém os dados na tela, sem "Carregando").
+ */
+export function useConsulta<T>(
+  carregar: (api: ApiClinica) => Promise<T>,
+  deps: unknown[] = [],
+  recarga: number = 0,
+): EstadoConsulta<T> {
   const { api, versao } = useDados();
   const [tentativa, setTentativa] = useState(0);
   const [estado, setEstado] = useState<EstadoConsulta<T>>({ estado: 'carregando' });
@@ -172,7 +181,7 @@ export function useConsulta<T>(carregar: (api: ApiClinica) => Promise<T>, deps: 
     };
     // `carregar` vem do ref e muda a cada render, por isso fica fora das deps: recarrega quando os dados
     // mudam ou ao tentar de novo.
-  }, [api, versao, tentativa, pergunta]);
+  }, [api, versao, tentativa, pergunta, recarga]);
   return estado;
 }
 

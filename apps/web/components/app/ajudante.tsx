@@ -37,6 +37,7 @@ import { ehPerfilClinico } from '@/lib/prontuario';
 import { paraIsoLocal } from '@/lib/ajudante/datas';
 import { EVENTO_ABRIR_AJUDANTE } from './barra-superior';
 import { useDados } from './dados';
+import { guardarRecente, lerRecentes, type Recente } from './recentes';
 import { useExecutor } from './executor';
 
 const ICONE_GRUPO: Record<Grupo, typeof Zap> = {
@@ -57,25 +58,6 @@ const ROTULO_GRUPO: Record<Grupo, string> = {
   Configurações: 'Configurações',
   Ajuda: 'Ajuda',
 };
-
-/**
- * Últimas escolhas, só na memória desta aba (somem ao recarregar). De propósito NÃO usa armazenamento
- * do navegador: a trava de privacidade (lib/privacidade.test.ts) proíbe guardar o que se digita aqui.
- */
-interface Recente {
-  titulo: string;
-  rota?: string;
-}
-const MAX_RECENTES = 5;
-let recentesDaAba: Recente[] = [];
-
-function lerRecentes(): Recente[] {
-  return recentesDaAba;
-}
-
-function guardarRecente(r: Recente) {
-  recentesDaAba = [r, ...recentesDaAba.filter((x) => x.titulo !== r.titulo)].slice(0, MAX_RECENTES);
-}
 
 const SUGESTOES = [
   'agenda de amanhã',
@@ -312,7 +294,7 @@ export function Ajudante() {
             )}
             <p className="flex items-center gap-2 border-t border-borda/40 bg-superficie-2 px-4 py-2 text-[0.85rem] text-texto-suave">
               <Lock aria-hidden className="size-4 shrink-0" />
-              Tudo o que você digita fica neste aparelho.
+              A busca acontece neste aparelho e o que você digita não é guardado.
             </p>
           </Dialog.Content>
         </Dialog.Portal>

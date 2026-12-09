@@ -123,7 +123,7 @@ test.describe('Ajudante', () => {
     await expect(caixa).toBeHidden();
     await page.keyboard.press('Control+k');
     await expect(caixa).toBeFocused();
-    await expect(page.getByText('Tudo o que você digita fica neste aparelho')).toBeVisible();
+    await expect(page.getByText('A busca acontece neste aparelho')).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(caixa).toBeHidden();
   });

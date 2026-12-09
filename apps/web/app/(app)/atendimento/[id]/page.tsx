@@ -13,7 +13,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useConsulta, useDados } from '@/components/app/dados';
 import { useAviso } from '@/components/app/desfazer';
 import { useModoFoco } from '@/components/app/estrutura';
-import { podeAssinar, RascunhoIA } from '@/components/app/rascunho-ia';
+import { juntarRascunho, podeAssinar, RascunhoIA } from '@/components/app/rascunho-ia';
 import { Cartao } from '@/components/ui/cartao';
 import { Botao } from '@/components/ui/botao';
 import { Carregando, Erro, Vazio } from '@/components/ui/estados';
@@ -119,7 +119,21 @@ export default function PaginaAtender() {
   const assinado = registro?.status === 'assinado';
   const nome = nomeExibido(paciente);
 
-  const usouIA = rascunho !== null;
+  // Vem também do registro gravado: recarregar a página não libera a assinatura.
+  const usouIA = rascunho !== null || registro?.iaPendenteRevisao === true;
+  const rascunhoVisivel: Rascunho | null = rascunho ?? (usouIA ? { texto: '', origem: 'demonstracao' } : null);
+
+  async function mudarRevisado(v: boolean) {
+    setRevisado(v);
+    if (!v || !api.marcarRascunhoRevisado) return;
+    try {
+      await api.marcarRascunhoRevisado(id);
+      setRegistro((r) => (r ? { ...r, iaPendenteRevisao: false } : r));
+    } catch (e) {
+      setRevisado(false);
+      setErro(e instanceof Error ? e.message : 'Não deu para registrar a revisão.');
+    }
+  }
 
   async function pedirRascunho() {
     if (!api.rascunhoIA) return;
@@ -129,7 +143,7 @@ export default function PaginaAtender() {
       const alvo = def.campos.find((c) => c.tipo !== 'escala');
       if (alvo) {
         mudou.current = true;
-        setCampos((x) => ({ ...x, [alvo.id]: r.texto }));
+        setCampos((x) => ({ ...x, [alvo.id]: juntarRascunho(x[alvo.id] ?? '', r.texto) }));
       }
       setRascunho(r);
       setRevisado(false);
@@ -285,8 +299,8 @@ export default function PaginaAtender() {
             </p>
           </div>
 
-          {rascunho ? (
-            <RascunhoIA rascunho={rascunho} revisado={revisado} onRevisado={setRevisado} />
+          {rascunhoVisivel ? (
+            <RascunhoIA rascunho={rascunhoVisivel} revisado={revisado} onRevisado={mudarRevisado} />
           ) : (
             api.rascunhoIA && (
               <div className="flex flex-col gap-2 rounded-xl border border-dashed border-marca bg-marca-suave p-3">

@@ -19,7 +19,11 @@ import { indexarPorId } from '@/lib/indexar';
 import { montarSala, sugerirDaEspera } from '@/lib/sala-espera';
 import { reais } from '@/lib/utils';
 
-/** Histórico usado no risco de falta: as consultas dos últimos 120 dias. */
+/**
+ * Histórico usado no risco de falta: as consultas dos últimos 120 dias. SÓ na demonstração (parecer
+ * LGPD R1): com a API real o navegador não recebe o histórico da clínica inteira; o risco virá
+ * calculado pelo servidor, só para os pacientes do dia.
+ */
 const DIAS_HISTORICO = 120;
 /** A tela Hoje se atualiza sozinha (sala de espera "ao vivo"). */
 const ATUALIZAR_MS = 30_000;
@@ -37,24 +41,23 @@ interface DadosHoje {
 function useAgora(): Date {
   const [agora, setAgora] = useState(() => new Date());
   useEffect(() => {
-    const t = setInterval(() => setAgora(new Date()), ATUALIZAR_MS);
+    // Aba escondida não atualiza (nada de buscar dados que ninguém está vendo).
+    const t = setInterval(() => {
+      if (!document.hidden) setAgora(new Date());
+    }, ATUALIZAR_MS);
     return () => clearInterval(t);
   }, []);
   return agora;
 }
 
 export default function PaginaInicio() {
-  const { api, atualizar } = useDados();
+  const { api, atualizar, modo } = useDados();
+  const demonstracao = modo === 'fake';
   const avisar = useAviso();
   const acao = useAcao();
   const agora = useAgora();
   const dia = paraIsoLocal(agora);
-  const desde = paraIsoLocal(new Date(agora.getTime() - DIAS_HISTORICO * 86_400_000));
-
-  useEffect(() => {
-    const t = setInterval(atualizar, ATUALIZAR_MS);
-    return () => clearInterval(t);
-  }, [atualizar]);
+  const desde = demonstracao ? paraIsoLocal(new Date(agora.getTime() - DIAS_HISTORICO * 86_400_000)) : dia;
 
   const consulta = useConsulta<DadosHoje>(async (a) => {
     const [historico, pacientes, profissionais, pendencias, recibos, espera] = await Promise.all([
@@ -74,7 +77,8 @@ export default function PaginaInicio() {
       recibos: recibos.filter((r) => r.data === dia),
       espera,
     };
-  }, [dia, desde]);
+    // `agora` muda a cada 30 s: só esta consulta busca de novo, em silêncio (não o app inteiro, como `atualizar()`).
+  }, [dia, desde], agora.getTime());
 
   function mudarStatus(a: Agendamento, status: StatusAgendamento, texto: string) {
     return acao(async () => {
@@ -108,6 +112,7 @@ export default function PaginaInicio() {
         <ConteudoHoje
           dados={consulta.dados}
           agora={agora}
+          demonstracao={demonstracao}
           mudar={mudarStatus}
           oferecer={(nome) => avisar({ texto: `Vaga oferecida para ${nome} (demonstração: nada foi enviado).` })}
         />
@@ -119,11 +124,13 @@ export default function PaginaInicio() {
 function ConteudoHoje({
   dados,
   agora,
+  demonstracao,
   mudar,
   oferecer,
 }: {
   dados: DadosHoje;
   agora: Date;
+  demonstracao: boolean;
   mudar: (a: Agendamento, status: StatusAgendamento, texto: string) => void;
   oferecer: (nome: string) => void;
 }) {
@@ -147,7 +154,9 @@ function ConteudoHoje({
   const faltaConfirmar = hoje.filter((a) => a.status === 'agendado');
   const faltas = hoje.filter((a) => a.status === 'faltou');
   const cancelada = hoje.find((a) => a.status === 'cancelado');
-  const sugestao = cancelada ? sugerirDaEspera(espera) : null;
+  // "Oferecer vaga" ainda não envia nada: só aparece na demonstração (parecer LGPD; envio real exige
+  // consentimento de canal registrado).
+  const sugestao = demonstracao && cancelada ? sugerirDaEspera(espera) : null;
   const recebido = recibos.reduce((s, r) => s + r.valor, 0);
 
   return (
@@ -181,7 +190,7 @@ function ConteudoHoje({
         sala={sala}
         nome={nome}
         profissional={profissional}
-        historico={(id) => porPaciente.get(id) ?? []}
+        historico={demonstracao ? (id) => porPaciente.get(id) ?? [] : undefined}
         acoes={{ mudar }}
       />
 

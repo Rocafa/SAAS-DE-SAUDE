@@ -35,7 +35,8 @@ export function SalaDeEspera({
   sala: Record<ColunaSala, ItemSala[]>;
   nome: (a: Agendamento) => string;
   profissional: (a: Agendamento) => string;
-  historico: (pacienteId: string) => StatusAgendamento[];
+  /** Sem histórico (API real, por enquanto), o selo de risco de falta não aparece. */
+  historico?: (pacienteId: string) => StatusAgendamento[];
   acoes: AcoesSala;
 }) {
   return (
@@ -58,7 +59,7 @@ export function SalaDeEspera({
             <ul className="flex flex-col gap-2">
               {sala[c.id].map((i) => (
                 <Cartao key={i.ag.id} item={i} coluna={c.id} nome={nome(i.ag)} profissional={profissional(i.ag)}>
-                  {c.id === 'a_caminho' && <RiscoFalta historico={historico(i.ag.pacienteId)} />}
+                  {c.id === 'a_caminho' && historico && <RiscoFalta historico={historico(i.ag.pacienteId)} />}
                   <ProximaAcao item={i} coluna={c.id} nome={nome(i.ag)} acoes={acoes} />
                 </Cartao>
               ))}

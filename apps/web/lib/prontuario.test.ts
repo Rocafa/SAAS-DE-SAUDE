@@ -120,6 +120,23 @@ describe('fake: registro clínico', () => {
   });
 });
 
+describe('rascunho de IA: a revisão fica gravada no registro, não na tela', () => {
+  const agora = new Date(2026, 9, 12, 10);
+  it('recarregar não libera a assinatura: o registro guarda que a IA escreveu e falta revisar', async () => {
+    const api = criarApiFake({ agora });
+    const ag = (await api.listarAgendamentos({ de: '2026-10-12', ate: '2026-10-12', profissionalId: 'pr1' })).find((a) => a.status === 'chegou')!;
+    await api.entrarComo('u2');
+    const rasc = await api.rascunhoIA!(ag.id);
+    const r = await api.salvarRascunho(ag.id, { queixa: rasc.texto, conduta: 'Exercícios' });
+    // "Recarregar": a tela lê de novo o registro do servidor.
+    expect((await api.obterRegistroDoAgendamento(ag.id))?.iaPendenteRevisao).toBe(true);
+    await expect(api.assinarRegistro(r.id)).rejects.toThrow(/Revisei o rascunho/);
+    await api.marcarRascunhoRevisado!(ag.id);
+    expect((await api.obterRegistroDoAgendamento(ag.id))?.iaPendenteRevisao).toBe(false);
+    expect((await api.assinarRegistro(r.id)).status).toBe('assinado');
+  });
+});
+
 describe('B1 do Guardião: conteúdo clínico só para perfil clínico com vínculo de cuidado', () => {
   const agora = new Date(2026, 9, 12, 10);
   const fisioDe = (rs: Awaited<ReturnType<ReturnType<typeof criarApiFake>['listarRegistros']>>) => rs.filter((r) => !r.restrito);

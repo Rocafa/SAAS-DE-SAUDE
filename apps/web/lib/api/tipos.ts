@@ -37,6 +37,11 @@ export interface Registro {
   /** Psicologia: compartimento separado; só o profissional autor lê o conteúdo. */
   restrito: boolean;
   /**
+   * A IA escreveu parte do texto e o profissional ainda não marcou "Revisei o rascunho". Gravado no
+   * registro (não na tela) para recarregar a página não liberar a assinatura (Res. CFM 2.454/2026).
+   */
+  iaPendenteRevisao?: boolean;
+  /**
    * true quando quem pediu não pode ler o conteúdo: aí `campos` e `adendos` vêm vazios e só os
    * metadados (data e profissional) aparecem. A tela decide a mensagem por este campo.
    */

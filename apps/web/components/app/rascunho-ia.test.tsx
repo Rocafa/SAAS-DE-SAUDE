@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { podeAssinar, RascunhoIA } from './rascunho-ia';
+import { juntarRascunho, podeAssinar, RascunhoIA } from './rascunho-ia';
 
 describe('podeAssinar (rascunho de IA exige revisão humana)', () => {
   it('com rascunho da IA e sem revisão: não assina', () => {
@@ -17,6 +17,15 @@ describe('podeAssinar (rascunho de IA exige revisão humana)', () => {
   });
   it('só espaços conta como vazio', () => {
     expect(podeAssinar({ evolucao: '   ', plano: '' }, false, false)).toBe(false);
+  });
+});
+
+describe('juntarRascunho (não apaga o que o profissional escreveu)', () => {
+  it('campo vazio recebe o rascunho', () => {
+    expect(juntarRascunho('  ', 'Texto da IA')).toBe('Texto da IA');
+  });
+  it('campo com texto: o rascunho entra depois, em outro parágrafo', () => {
+    expect(juntarRascunho('Escrevi isto', 'Texto da IA')).toBe('Escrevi isto\n\nTexto da IA');
   });
 });
 

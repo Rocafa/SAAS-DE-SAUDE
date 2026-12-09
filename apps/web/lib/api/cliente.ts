@@ -92,6 +92,8 @@ export interface ApiClinica {
   linhaDoTempo(pacienteId: string): Promise<EventoLinhaTempo[]>;
   /** Opcional: só a demonstração tem (texto fixo e fictício). A API real não tem até o aval do Guardião LGPD. */
   rascunhoIA?(agendamentoId: string): Promise<RascunhoIA>;
+  /** Registra "Revisei o rascunho" no registro do atendimento (só existe junto com `rascunhoIA`). */
+  marcarRascunhoRevisado?(agendamentoId: string): Promise<void>;
 
   /**
    * Registros do paciente. `campos` e `adendos` só vêm para PERFIL CLÍNICO com VÍNCULO DE CUIDADO
