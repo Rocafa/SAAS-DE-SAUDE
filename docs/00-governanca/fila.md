@@ -3,10 +3,15 @@
 > **Para que serve:** há dois Maestros trabalhando no mesmo repositório, a sessão do @Rocafa e a do @Lopesloro. **Antes de pegar um item, confira aqui. Ao pegar, coloque seu nome e commite na `main`.** Ao terminar, mova o item para "Feito".
 > Regra: **quem abriu o PR faz o merge**, salvo pedido explícito do outro sócio.
 
-> ⚠️ **12/10/2026 (noite): o GitHub Actions parou** ("recent account payments have failed or your spending limit needs to be increased"). Nenhum CI roda até ajustar o billing da conta Rocafa. **Não fazer merge de PR de código sem CI verde.** PRs só de documentação podem entrar (processo-de-trabalho.md §5). Também parados: os PRs do Dependabot #49–#53 (#49 sobe o ioredis para a versão principal 6 e precisa de teste); com o #54, as actions passam a vir num PR agrupado.
+> 🧹 **Estado em 07/12/2026: Fase 0, esvaziar a fila.** Há 72 PRs abertos e a `main` está em `d681ace` (migrações até a 0065). **Nenhum PR novo de feature** até a fila cair para ≤ 10. Só merge, correção de CI e documento. Plano e log: [estruturação para continuação](../relatorios/2026-12-02-estruturacao-continuacao.md) (§5 = plano, §11–§13 = log).
+>
+> **Ordem de merge:** **#253** (cross-spawn: hoje a auditoria de dependências reprova **todo** PR) → #242 (distroless) → #189 (minimatch, aprovado) → #259 (teste instável `jobs.rls` × `portal.rls`) → **#257** (integração 1 do login) → **#258** (integração 2: provisionamento e admin único). Fazer `update-branch` entre cada um. Depois, o Passo 3 da §5.
+>
+> **Esperando o @Lopesloro aceitar:** as correções nossas que apontam para branches dele: #228 → #216, #234 → #220, #229 → #219, #231 → #222 e #233 → #227.
+>
+> A reescrita desta fila (só "em andamento" e "livre", com o histórico das rodadas 9–30 movido para `docs/relatorios/`) fica para o fim da Fase 0 (Passo 7).
 
-
-> 🔴 **Ordem dos Dependabot quando o CI voltar** ([teste local de 24/10](../relatorios/2026-10-24-dependabot-local.md)): **#72** (next 16.4.2, 2 críticas) → **#74** (multer/body-parser; logo em seguida, para o check de auditoria ficar verde) → #70+#71 → #52/#51 → #49 (ioredis 6: testar BullMQ com Redis real e ElastiCache ≥ 6; pedir `@dependabot rebase` depois do #72).
+> ✅ *Histórico:* o GitHub Actions parado de 12/10 voltou em 27/10, quando o repositório ficou público. A ordem dos Dependabot de 24/10 foi cumprida na rodada 29.
 ## Em andamento
 
 | Item | Quem pegou | Desde | Onde |

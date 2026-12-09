@@ -1,5 +1,13 @@
 # Contexto do projeto — leia primeiro
 
+> 🧹 **Estado mais recente (07/12/2026): [estruturação para continuação](docs/relatorios/2026-12-02-estruturacao-continuacao.md).**
+> - A `main` está verde e vai até a migração 0065, com o Better Auth PR 1 e PR 2 já dentro. Login real, provisionamento e o resto da agenda estão em PR.
+> - O projeto está na **Fase 0, esvaziar a fila**: 72 PRs abertos e nenhum PR novo de feature até chegar a ≤ 10.
+> - A pilha do login (23 PRs) foi juntada no **#257** e no **#258**. A abertura do login (#174) continua desligada até o checklist B1–B8.
+> - A ordem de merge está no topo da [fila](docs/00-governanca/fila.md). Os blocos abaixo descrevem o estado até 03/11 e serão revistos no fim da Fase 0.
+>
+> **Decisões dos sócios:** só a **D4** (Better Auth, 05/11) foi tomada. D1–D3, D5–D14 e DPO continuam abertas.
+
 > 📘 **Quer entender tudo de uma vez?** Leia o [Relatório Geral](docs/relatorios/RELATORIO-GERAL.md) (atualizado até a rodada 31, 03/11/2026; a §0 resume as rodadas 30 e 31): estado de cada área, migrações, o que cada check do CI protege, decisões pendentes, riscos, ordem de merge quando o CI voltar, o que falta para o piloto e glossário.
 >
 > 🚀 **O que falta para produção (rodada 7, 10/10/2026):** [checklist P0/P1/P2 + pesquisa regulatória atualizada](docs/relatorios/2026-10-10-rodada-7-necessidades-producao.md).
@@ -85,8 +93,8 @@ resumo do paciente, chatbot). Tudo com **LGPD desde o desenho** (*by design*).
   → [estratégia de IA](docs/05-ia-llm/)
 
 ## 8. Decisões pendentes dos sócios (D1–D14 + DPO)
-Todas pendentes; cada uma tem um memo de 1 página em [memos/](docs/00-governanca/memos/README.md) (o memo recomenda, não decide).
-- **Mais urgentes:** **D4** autenticação (gargalo; a PoC #36 mediu Zitadel × Better Auth) · **D8** advogado de saúde + LGPD · nomear o **DPO** (encarregado de dados) · **D13** orçamento de infra e pentest.
+Cada uma tem um memo de 1 página em [memos/](docs/00-governanca/memos/README.md) (o memo recomenda, não decide). **Só a D4 foi tomada:** Better Auth, em 05/11/2026. As demais seguem pendentes.
+- **Mais urgentes:** **D8** advogado de saúde + LGPD · nomear o **DPO** (encarregado de dados) · **D13** orçamento de infra e pentest.
 - **Dependem de entrevistas com clínicas:** **D1** nicho de entrada · **D2** preço · **D14** Receita Saúde no MVP.
 - **Demais:** **D3** provedor de LLM no Brasil · **D5** Pix · **D6** vídeo · **D7** retenção da auditoria (proposta: 20 anos prontuário, 5 anos administrativa, 12 meses logs de acesso) · **D9** Carta de Compromissos · **D10** receita controlada (SNCR) · **D11** inscrição no CRM · **D12** certificação SBIS.
 → [decisoes.md](docs/00-governanca/decisoes.md)
