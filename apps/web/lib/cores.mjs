@@ -107,9 +107,35 @@ export function paletaDoCss(css) {
   return p;
 }
 
+/** oklab (L de 0 a 1) → sRGB 0–255 (matriz de Björn Ottosson). */
+function oklabParaRgb(L, A, B) {
+  const l = (L + 0.3963377774 * A + 0.2158037573 * B) ** 3;
+  const m = (L - 0.1055613458 * A - 0.0638541728 * B) ** 3;
+  const s = (L - 0.0894841775 * A - 1.291485548 * B) ** 3;
+  const lin = [
+    4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
+    -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
+    -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s,
+  ];
+  return lin.map((v) => {
+    const c = v <= 0.0031308 ? 12.92 * v : 1.055 * Math.max(v, 0) ** (1 / 2.4) - 0.055;
+    return Math.min(255, Math.max(0, c * 255));
+  });
+}
+
+/** Algum token da paleta a no máximo 2 de distância em cada canal (arredondamento do navegador). */
+function pertoDaPaleta(rgb, paleta) {
+  for (const h of paleta) {
+    const p = [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16));
+    if (p.every((v, i) => Math.abs(v - rgb[i]) <= 2)) return true;
+  }
+  return false;
+}
+
 /**
  * Cores do CSS que não estão na paleta. Aprova cinza puro (como antes) e qualquer cor cujo RGB, sem o
- * alfa, seja um token: `rgba(11, 93, 91, 0.1)` é o `--marca` com transparência.
+ * alfa, seja um token: `rgba(11, 93, 91, 0.1)` é o `--marca` com transparência. `oklab()`/`oklch()` (o que o
+ * navegador calcula para `border-borda/40`) vira RGB e vale se cair a até 2 de um token em cada canal.
  * @param {string} css @param {Set<string>} paleta @returns {string[]}
  */
 export function coresForaDaPaleta(css, paleta) {
@@ -121,6 +147,17 @@ export function coresForaDaPaleta(css, paleta) {
       const [r, g, b] = numeros(rgb[1].replace(/%/g, '')).map((v) => Math.round(v));
       const h = [r, g, b].map((v) => v.toString(16).padStart(2, '0')).join('');
       return paleta.has(h);
+    }
+    const lab = cor.match(/^oklab\(([^()]*)\)$/i);
+    if (lab) {
+      const [L, A, B] = numeros(lab[1].replace(/%/g, ''));
+      return pertoDaPaleta(oklabParaRgb(lab[1].includes('%') ? L / 100 : L, A, B), paleta);
+    }
+    const lch = cor.match(/^oklch\(([^()]*)\)$/i);
+    if (lch) {
+      const [L, C, H] = numeros(lch[1].replace(/deg|%/g, ''));
+      const rad = (H * Math.PI) / 180;
+      return pertoDaPaleta(oklabParaRgb(lch[1].includes('%') ? L / 100 : L, C * Math.cos(rad), C * Math.sin(rad)), paleta);
     }
     return false;
   };

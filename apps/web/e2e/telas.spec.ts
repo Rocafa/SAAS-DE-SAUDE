@@ -1,6 +1,8 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { coresNaoCinza } from '../lib/cores.mjs';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { coresForaDaPaleta, paletaDoCss } from '../lib/cores.mjs';
 import { capturar, exigirModoFake } from './captura';
 
 const TELAS: [string, string][] = [
@@ -48,7 +50,10 @@ const TELAS: [string, string][] = [
 ];
 
 
-/** Lê as cores CALCULADAS de todos os elementos da tela e devolve as que não são cinza. */
+/** Paleta do design system, lida do próprio globals.css (claro e escuro). */
+const PALETA = paletaDoCss(readFileSync(fileURLToPath(new URL('../app/globals.css', import.meta.url)), 'utf8'));
+
+/** Lê as cores CALCULADAS de todos os elementos da tela e devolve as que estão fora da paleta. */
 async function coresRenderizadas(page: Page): Promise<string[]> {
   const cores = await page.evaluate(() => {
     const props = ['color', 'background-color', 'border-top-color', 'border-bottom-color', 'border-left-color', 'border-right-color', 'outline-color', 'fill', 'stroke', 'box-shadow', 'text-decoration-color'];
@@ -62,7 +67,7 @@ async function coresRenderizadas(page: Page): Promise<string[]> {
     }
     return [...out];
   });
-  return cores.flatMap((c) => coresNaoCinza(`x{c:${c}}`));
+  return cores.flatMap((c) => coresForaDaPaleta(`x{c:${c}}`, PALETA));
 }
 
 async function axe(page: Page) {
@@ -81,7 +86,7 @@ test.describe('telas do PR 1', () => {
   });
 
   for (const [nome, rota] of TELAS) {
-    test(`${nome}: acessível, só cinza, letra de 18 px e captura`, async ({ page }, info) => {
+    test(`${nome}: acessível, só cores da paleta, letra de 18 px e captura`, async ({ page }, info) => {
       await page.goto(rota);
       await expect(page.locator('main h1').first()).toBeVisible();
       await page.waitForLoadState('networkidle');
@@ -104,7 +109,7 @@ test.describe('telas do PR 1', () => {
     });
   }
 
-  test('modo escuro também é cinza e acessível', async ({ page }, info) => {
+  test('modo escuro também só usa a paleta e é acessível', async ({ page }, info) => {
     await page.emulateMedia({ colorScheme: 'dark' });
     await page.goto('/inicio');
     await expect(page.locator('main h1')).toBeVisible();
@@ -114,7 +119,7 @@ test.describe('telas do PR 1', () => {
     await capturar(page, info, 'inicio-escuro');
   });
 
-  test('Ajudante aberto: acessível e só cinza', async ({ page }, info) => {
+  test('Ajudante aberto: acessível e só cores da paleta', async ({ page }, info) => {
     await page.goto('/inicio');
     await page.getByTestId('abrir-ajudante').click();
     await page.getByRole('combobox', { name: 'O que você precisa?' }).fill('marcar consulta para João quinta às 14h');
@@ -122,6 +127,25 @@ test.describe('telas do PR 1', () => {
     expect(await axe(page)).toEqual([]);
     expect(await coresRenderizadas(page)).toEqual([]);
     await capturar(page, info, 'ajudante', { fullPage: false });
+  });
+
+  test('modo compacto em 375 px: nenhum alvo clicável abaixo de 48 px', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    // A preferência salva no aparelho, como quando a pessoa liga "Tela compacta" no menu.
+    await page.addInitScript(() => localStorage.setItem('densidade', 'compacto'));
+    await page.goto('/inicio');
+    await expect(page.locator('main h1').first()).toBeVisible();
+    await page.waitForLoadState('networkidle');
+    expect(await page.evaluate(() => document.documentElement.dataset.densidade)).toBe('compacto');
+    const pequenos = await page.evaluate(() =>
+      Array.from(document.querySelectorAll('a, button, [role=button]'))
+        .filter((el) => (el as HTMLElement).getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden')
+        // "Pular para o conteúdo" só aparece (com 48 px) quando recebe o foco.
+        .filter((el) => !el.classList.contains('sr-only'))
+        .filter((el) => el.getBoundingClientRect().height < 48)
+        .map((el) => el.outerHTML.slice(0, 80)),
+    );
+    expect(pequenos).toEqual([]);
   });
 
   test('estado de erro tem "Tentar de novo"', async ({ page }) => {

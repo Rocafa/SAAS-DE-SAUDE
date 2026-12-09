@@ -81,7 +81,7 @@ function Cartao({ item, coluna, nome, profissional, children }: { item: ItemSala
         <SeloStatus status={ag.status} />
       </div>
       <div className="flex flex-col leading-tight">
-        <Link href={`/pacientes/${ag.pacienteId}`} className="font-bold">
+        <Link href={`/pacientes/${ag.pacienteId}`} className="inline-flex min-h-12 items-center font-bold">
           {nome}
         </Link>
         <span className="text-[0.9rem] text-texto-suave">

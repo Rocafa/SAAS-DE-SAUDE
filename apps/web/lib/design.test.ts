@@ -42,6 +42,14 @@ describe('cores: só as da paleta', () => {
     expect(coresForaDaPaleta('a{color:blue}', p)).toEqual(['blue']);
   });
 
+  it('detector: oklab que o navegador calcula (ex.: border-borda/40) vale se o RGB for da paleta', () => {
+    const p = paletaDoCss(css);
+    // --borda (#6b7676) com transparência, como o Chrome devolve no getComputedStyle.
+    expect(coresForaDaPaleta('a{border-color:oklab(0.55662 -0.0126207 -0.00380215 / 0.6)}', p)).toEqual([]);
+    // Azul fora da paleta, em oklab.
+    expect(coresForaDaPaleta('a{color:oklab(0.546 -0.037 -0.213)}', p)).toEqual(['oklab(0.546 -0.037 -0.213)']);
+  });
+
   it('a paleta tem os tokens da marca e de status, no claro e no escuro', () => {
     for (const nome of ['marca', 'marca-suave', 'fundo', 'superficie', 'texto', 'texto-suave', 'ok', 'atencao', 'erro', 'info']) {
       expect(claro[nome], `claro --${nome}`).toBeDefined();
