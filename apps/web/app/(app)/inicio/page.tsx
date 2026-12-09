@@ -1,45 +1,80 @@
 'use client';
 
-import { CalendarPlus, CheckCircle2, Clock, DoorOpen, ListChecks, Phone, UserCheck, XCircle } from 'lucide-react';
+import { CalendarPlus, ListChecks, Phone, Sparkles, XCircle } from 'lucide-react';
 import Link from 'next/link';
-import type { ReactNode } from 'react';
-import { useDados, useConsulta } from '@/components/app/dados';
+import { useEffect, useState } from 'react';
+import { useConsulta, useDados } from '@/components/app/dados';
 import { useAcao, useAviso } from '@/components/app/desfazer';
 import { Titulo } from '@/components/app/estrutura';
+import { SalaDeEspera } from '@/components/app/sala-espera';
 import { Botao } from '@/components/ui/botao';
-import { Carregando, Erro, Status, Vazio } from '@/components/ui/estados';
+import { Cartao } from '@/components/ui/cartao';
+import { Carregando, Erro, Vazio } from '@/components/ui/estados';
+import { NumeroPainel } from '@/components/ui/numero-painel';
+import { SeloStatus } from '@/components/ui/selo-status';
 import { paraIsoLocal } from '@/lib/ajudante/datas';
-import type { Agendamento, Paciente, Profissional, StatusAgendamento } from '@/lib/api/tipos';
+import type { Agendamento, ItemEspera, Paciente, Profissional, Recibo, StatusAgendamento } from '@/lib/api/tipos';
 import { nomeExibido } from '@/lib/api/tipos';
 import { indexarPorId } from '@/lib/indexar';
+import { montarSala, sugerirDaEspera } from '@/lib/sala-espera';
+import { reais } from '@/lib/utils';
+
+/** Histórico usado no risco de falta: as consultas dos últimos 120 dias. */
+const DIAS_HISTORICO = 120;
+/** A tela Hoje se atualiza sozinha (sala de espera "ao vivo"). */
+const ATUALIZAR_MS = 30_000;
 
 interface DadosHoje {
   hoje: Agendamento[];
+  historico: Agendamento[];
   pacientes: Map<string, Paciente>;
   profissionais: Map<string, Profissional>;
   pendencias: { id: string; texto: string; rota: string }[];
+  recibos: Recibo[];
+  espera: ItemEspera[];
+}
+
+function useAgora(): Date {
+  const [agora, setAgora] = useState(() => new Date());
+  useEffect(() => {
+    const t = setInterval(() => setAgora(new Date()), ATUALIZAR_MS);
+    return () => clearInterval(t);
+  }, []);
+  return agora;
 }
 
 export default function PaginaInicio() {
   const { api, atualizar } = useDados();
   const avisar = useAviso();
   const acao = useAcao();
-  const agora = new Date();
+  const agora = useAgora();
   const dia = paraIsoLocal(agora);
+  const desde = paraIsoLocal(new Date(agora.getTime() - DIAS_HISTORICO * 86_400_000));
+
+  useEffect(() => {
+    const t = setInterval(atualizar, ATUALIZAR_MS);
+    return () => clearInterval(t);
+  }, [atualizar]);
+
   const consulta = useConsulta<DadosHoje>(async (a) => {
-    const [hoje, pacientes, profissionais, pendencias] = await Promise.all([
-      a.listarAgendamentos({ de: dia, ate: dia }),
+    const [historico, pacientes, profissionais, pendencias, recibos, espera] = await Promise.all([
+      a.listarAgendamentos({ de: desde, ate: dia }),
       a.listarPacientes(),
       a.listarProfissionais(),
       a.pendenciasDoDia(dia),
+      a.listarRecibos(),
+      a.listarEspera(),
     ]);
     return {
-      hoje,
+      hoje: historico.filter((x) => x.data === dia),
+      historico,
       pacientes: indexarPorId(pacientes),
       profissionais: indexarPorId(profissionais),
       pendencias,
+      recibos: recibos.filter((r) => r.data === dia),
+      espera,
     };
-  }, [dia]);
+  }, [dia, desde]);
 
   function mudarStatus(a: Agendamento, status: StatusAgendamento, texto: string) {
     return acao(async () => {
@@ -57,24 +92,24 @@ export default function PaginaInicio() {
 
   return (
     <>
-      <Titulo descricao={agora.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })}>
-        Hoje
-      </Titulo>
-
-      <Botao asChild tamanho="grande" className="mb-8 w-full sm:w-auto">
-        <Link href="/agenda/marcar" data-assist-id="inicio-marcar">
-          <CalendarPlus aria-hidden />
-          Marcar consulta
-        </Link>
-      </Botao>
+      <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+        <Titulo descricao={agora.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })}>Hoje</Titulo>
+        <Botao asChild tamanho="grande" className="w-full sm:w-auto">
+          <Link href="/agenda/marcar" data-assist-id="inicio-marcar">
+            <CalendarPlus aria-hidden />
+            Marcar consulta
+          </Link>
+        </Botao>
+      </div>
 
       {consulta.estado === 'carregando' && <Carregando texto="Carregando o dia…" />}
       {consulta.estado === 'erro' && <Erro mensagem={consulta.mensagem} tentarDeNovo={consulta.tentarDeNovo} />}
       {consulta.estado === 'pronto' && (
         <ConteudoHoje
           dados={consulta.dados}
-          aoChegar={(a, nome) => mudarStatus(a, 'chegou', `${nome} chegou.`)}
-          aoConfirmar={(a, nome) => mudarStatus(a, 'confirmado', `Presença de ${nome} confirmada.`)}
+          agora={agora}
+          mudar={mudarStatus}
+          oferecer={(nome) => avisar({ texto: `Vaga oferecida para ${nome} (demonstração: nada foi enviado).` })}
         />
       )}
     </>
@@ -83,144 +118,151 @@ export default function PaginaInicio() {
 
 function ConteudoHoje({
   dados,
-  aoChegar,
-  aoConfirmar,
+  agora,
+  mudar,
+  oferecer,
 }: {
   dados: DadosHoje;
-  aoChegar: (a: Agendamento, nome: string) => void;
-  aoConfirmar: (a: Agendamento, nome: string) => void;
+  agora: Date;
+  mudar: (a: Agendamento, status: StatusAgendamento, texto: string) => void;
+  oferecer: (nome: string) => void;
 }) {
-  const { hoje, pacientes, profissionais, pendencias } = dados;
-  const nome = (a: Agendamento) => {
-    const p = pacientes.get(a.pacienteId);
+  const { hoje, historico, pacientes, profissionais, pendencias, recibos, espera } = dados;
+  const nomeDoPaciente = (id: string) => {
+    const p = pacientes.get(id);
     return p ? nomeExibido(p) : 'Paciente';
   };
-  const proximos = hoje.filter((a) => a.status === 'agendado' || a.status === 'confirmado');
-  const chegaram = hoje.filter((a) => a.status === 'chegou' || a.status === 'em_atendimento');
-  const faltaConfirmar = hoje.filter((a) => a.status === 'agendado');
-  const faltas = hoje.filter((a) => a.status === 'faltou');
+  const nome = (a: Agendamento) => nomeDoPaciente(a.pacienteId);
+  const profissional = (a: Agendamento) => profissionais.get(a.profissionalId)?.nome ?? '';
 
   if (hoje.length === 0) {
-    return (
-      <Vazio
-        titulo="Nenhuma consulta marcada para hoje"
-        oQueFazer="Aperte “Marcar consulta” para colocar o primeiro paciente do dia."
-      />
-    );
+    return <Vazio titulo="Nenhuma consulta marcada para hoje" oQueFazer="Aperte “Marcar consulta” para colocar o primeiro paciente do dia." />;
   }
 
-  const linha = (a: Agendamento, extra?: ReactNode) => (
-    <li key={a.id} className="flex flex-wrap items-center gap-3 rounded-md border-2 border-borda p-3">
-      <span className="w-16 text-lg font-bold tabular-nums">{a.hora}</span>
-      <span className="flex min-w-40 flex-1 flex-col">
-        <Link href={`/pacientes/${a.pacienteId}`} className="text-lg font-bold">
-          {nome(a)}
-        </Link>
-        <span className="text-[0.95rem] text-texto-suave">
-          {profissionais.get(a.profissionalId)?.nome}
-          {a.encaixe ? ' · encaixe' : ''}
-        </span>
-      </span>
-      <Status status={a.status} />
-      {extra}
-    </li>
-  );
+  const sala = montarSala(hoje, agora);
+  const porPaciente = new Map<string, StatusAgendamento[]>();
+  for (const a of [...historico].sort((x, y) => `${x.data} ${x.hora}`.localeCompare(`${y.data} ${y.hora}`))) {
+    porPaciente.set(a.pacienteId, [...(porPaciente.get(a.pacienteId) ?? []), a.status]);
+  }
+  const faltaConfirmar = hoje.filter((a) => a.status === 'agendado');
+  const faltas = hoje.filter((a) => a.status === 'faltou');
+  const cancelada = hoje.find((a) => a.status === 'cancelado');
+  const sugestao = cancelada ? sugerirDaEspera(espera) : null;
+  const recebido = recibos.reduce((s, r) => s + r.valor, 0);
 
   return (
-    <div className="grid gap-8 lg:grid-cols-2">
-      <section aria-labelledby="t-proximos" className="lg:col-span-2">
-        <h2 id="t-proximos" className="mb-3 flex items-center gap-2 text-xl font-bold">
-          <Clock aria-hidden className="size-6" />
-          Próximos atendimentos
-        </h2>
-        {proximos.length === 0 ? (
-          <Vazio titulo="Ninguém mais para hoje" oQueFazer="Todos já foram atendidos ou chegaram." />
-        ) : (
-          <ul className="flex flex-col gap-2">
-            {proximos.map((a) =>
-              linha(
-                a,
-                <Botao
-                  variante="contorno"
-                  tamanho="pequeno"
-                  data-assist-id="chegada"
-                  data-assist-chave={a.id}
-                  onClick={() => aoChegar(a, nome(a))}
-                >
-                  <UserCheck aria-hidden />
-                  Chegou
-                </Botao>,
-              ),
+    <div className="flex flex-col gap-6">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <NumeroPainel rotulo="Consultas hoje" valor={hoje.filter((a) => a.status !== 'cancelado').length} href="/agenda" />
+        <NumeroPainel rotulo="Chegaram" valor={sala.chegou.length + sala.em_atendimento.length + sala.concluido.length} href="#quem-chegou" />
+        <NumeroPainel rotulo="Faltas" valor={faltas.length} href="#faltas" />
+        <NumeroPainel rotulo="Recebido hoje" valor={reais(recebido)} href="/financeiro" />
+      </div>
+
+      {cancelada && sugestao && (
+        <Cartao
+          titulo={
+            <span className="flex items-center gap-2">
+              <Sparkles aria-hidden className="size-5 text-marca" />
+              Vaga livre às {cancelada.hora}
+            </span>
+          }
+          acao={<span className="rounded-full border border-marca px-2 text-[0.8rem] font-bold text-marca">Demonstração</span>}
+          className="border-marca"
+        >
+          <p className="mb-3 text-texto-suave">
+            A consulta das {cancelada.hora} foi cancelada. Quem espera há mais tempo na lista de espera: {nomeDoPaciente(sugestao.pacienteId)} (prefere {sugestao.preferencia}).
+          </p>
+          <Botao onClick={() => oferecer(nomeDoPaciente(sugestao.pacienteId))}>Oferecer vaga para {nomeDoPaciente(sugestao.pacienteId)}</Botao>
+        </Cartao>
+      )}
+
+      <SalaDeEspera
+        sala={sala}
+        nome={nome}
+        profissional={profissional}
+        historico={(id) => porPaciente.get(id) ?? []}
+        acoes={{ mudar }}
+      />
+
+      <div className="grid gap-4 lg:grid-cols-3">
+        <section data-assist-id="inicio-falta-confirmar" id="falta-confirmar">
+          <Cartao
+            titulo={
+              <span className="flex items-center gap-2">
+                <Phone aria-hidden className="size-5" />
+                Falta confirmar ({faltaConfirmar.length})
+              </span>
+            }
+          >
+            {faltaConfirmar.length === 0 ? (
+              <p className="text-texto-suave">Todos confirmaram.</p>
+            ) : (
+              <ul className="flex flex-col gap-2">
+                {faltaConfirmar.map((a) => (
+                  <li key={a.id} className="flex flex-wrap items-center justify-between gap-2">
+                    <span>
+                      <span className="font-bold tabular-nums">{a.hora}</span> {nome(a)}
+                    </span>
+                    <Botao variante="suave" tamanho="pequeno" onClick={() => mudar(a, 'confirmado', `Presença de ${nome(a)} confirmada.`)}>
+                      Confirmou
+                    </Botao>
+                  </li>
+                ))}
+              </ul>
             )}
-          </ul>
-        )}
-      </section>
+          </Cartao>
+        </section>
 
-      <section aria-labelledby="t-chegaram" data-assist-id="inicio-chegaram" id="quem-chegou">
-        <h2 id="t-chegaram" className="mb-3 flex items-center gap-2 text-xl font-bold">
-          <DoorOpen aria-hidden className="size-6" />
-          Quem já chegou ({chegaram.length})
-        </h2>
-        {chegaram.length === 0 ? (
-          <Vazio titulo="Sala de espera vazia" oQueFazer="Quando alguém chegar, aperte “Chegou” ao lado do nome." />
-        ) : (
-          <ul className="flex flex-col gap-2">{chegaram.map((a) => linha(a))}</ul>
-        )}
-      </section>
-
-      <section aria-labelledby="t-confirmar" data-assist-id="inicio-falta-confirmar" id="falta-confirmar">
-        <h2 id="t-confirmar" className="mb-3 flex items-center gap-2 text-xl font-bold">
-          <Phone aria-hidden className="size-6" />
-          Falta confirmar ({faltaConfirmar.length})
-        </h2>
-        {faltaConfirmar.length === 0 ? (
-          <Vazio titulo="Todos confirmaram" oQueFazer="Nada a fazer aqui por enquanto." />
-        ) : (
-          <ul className="flex flex-col gap-2">
-            {faltaConfirmar.map((a) =>
-              linha(
-                a,
-                <Botao variante="suave" tamanho="pequeno" onClick={() => aoConfirmar(a, nome(a))}>
-                  <CheckCircle2 aria-hidden />
-                  Confirmou
-                </Botao>,
-              ),
+        <section data-assist-id="inicio-faltas" id="faltas">
+          <Cartao
+            titulo={
+              <span className="flex items-center gap-2">
+                <XCircle aria-hidden className="size-5" />
+                Faltaram hoje ({faltas.length})
+              </span>
+            }
+          >
+            {faltas.length === 0 ? (
+              <p className="text-texto-suave">Nenhuma falta hoje.</p>
+            ) : (
+              <ul className="flex flex-col gap-2">
+                {faltas.map((a) => (
+                  <li key={a.id} className="flex flex-wrap items-center justify-between gap-2">
+                    <span>
+                      <span className="font-bold tabular-nums">{a.hora}</span> {nome(a)}
+                    </span>
+                    <SeloStatus status={a.status} />
+                  </li>
+                ))}
+              </ul>
             )}
-          </ul>
-        )}
-      </section>
+          </Cartao>
+        </section>
 
-      <section aria-labelledby="t-pendencias">
-        <h2 id="t-pendencias" className="mb-3 flex items-center gap-2 text-xl font-bold">
-          <ListChecks aria-hidden className="size-6" />
-          Pendências do dia
-        </h2>
-        {pendencias.length === 0 ? (
-          <Vazio titulo="Sem pendências" oQueFazer="Tudo em dia." />
-        ) : (
-          <ul className="flex flex-col gap-2">
-            {pendencias.map((p) => (
-              <li key={p.id}>
-                <Link href={p.rota} className="flex min-h-12 items-center rounded-md border-2 border-borda px-3 font-bold">
-                  {p.texto}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-
-      <section aria-labelledby="t-faltas" data-assist-id="inicio-faltas" id="faltas">
-        <h2 id="t-faltas" className="mb-3 flex items-center gap-2 text-xl font-bold">
-          <XCircle aria-hidden className="size-6" />
-          Faltaram hoje ({faltas.length})
-        </h2>
-        {faltas.length === 0 ? (
-          <Vazio titulo="Nenhuma falta hoje" oQueFazer="Ótimo." />
-        ) : (
-          <ul className="flex flex-col gap-2">{faltas.map((a) => linha(a))}</ul>
-        )}
-      </section>
+        <Cartao
+          titulo={
+            <span className="flex items-center gap-2">
+              <ListChecks aria-hidden className="size-5" />
+              Pendências do dia
+            </span>
+          }
+        >
+          {pendencias.length === 0 ? (
+            <p className="text-texto-suave">Tudo em dia.</p>
+          ) : (
+            <ul className="flex flex-col gap-2">
+              {pendencias.map((p) => (
+                <li key={p.id}>
+                  <Link href={p.rota} className="flex min-h-12 items-center rounded-xl border border-borda/40 px-3 font-bold hover:border-marca">
+                    {p.texto}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Cartao>
+      </div>
     </div>
   );
 }

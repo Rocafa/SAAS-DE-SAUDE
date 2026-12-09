@@ -84,7 +84,7 @@ export const ARTIGOS: Artigo[] = [
     id: 'como-chegada',
     titulo: 'Como avisar que o paciente chegou',
     perguntas: ['paciente chegou', 'check in', 'registrar chegada', 'sala de espera'],
-    passos: ['Na tela Hoje, ache o nome do paciente na lista.', 'Aperte "Chegou".', 'O nome passa para "Quem já chegou".'],
+    passos: ['Na tela Hoje, ache o nome do paciente na lista.', 'Aperte "Chegou".', 'O nome passa para a coluna "Chegou" da sala de espera.'],
   },
   {
     id: 'como-recibo',
