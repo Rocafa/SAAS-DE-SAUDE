@@ -4,6 +4,7 @@ import { ChevronRight, UserCog } from 'lucide-react';
 import Link from 'next/link';
 import { useConsulta, useDados } from '@/components/app/dados';
 import { Titulo } from '@/components/app/estrutura';
+import { SeusDados } from '@/components/app/seus-dados';
 import { cn } from '@/lib/utils';
 import { PAGINAS } from '@/lib/ajudante/catalogo';
 
@@ -14,7 +15,7 @@ function TrocarUsuario() {
   const consulta = useConsulta((a) => a.usuariosDemo());
   if (consulta.estado !== 'pronto') return null;
   return (
-    <section aria-labelledby="t-demo" className="mb-8 rounded-md border-2 border-dashed border-borda p-4">
+    <section aria-labelledby="t-demo" className="mb-8 rounded-xl border border-dashed border-borda p-4">
       <h2 id="t-demo" className="mb-1 flex items-center gap-2 text-xl font-bold">
         <UserCog aria-hidden className="size-6" />
         Demonstração: entrar como
@@ -45,6 +46,9 @@ export default function PaginaMais() {
   return (
     <>
       <Titulo descricao="Tudo o que não cabe no menu. Ou aperte “Ajudante” e escreva o que procura.">Mais opções</Titulo>
+      <div className="mb-8">
+        <SeusDados />
+      </div>
       {modo === 'fake' && <TrocarUsuario />}
       {grupos.map((g) => (
         <section key={g} aria-labelledby={`t-${g}`} className="mb-8">
