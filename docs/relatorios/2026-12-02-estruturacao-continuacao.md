@@ -425,3 +425,17 @@ Nenhuma aprovação chegou entre 02/12 e 07/12, e a `main` não andou. Segui pel
   - O CI não pega o problema porque o E2E roda sobre o build de produção.
 - **Como ver as telas hoje:** `pnpm --filter "@plataforma/web..." build` e depois `pnpm --filter @plataforma/web start`, na porta 3005. O build passou, com as 32 rotas e o "checar-cinza" OK.
 - **Conferido no navegador, em modo demonstração (dados fictícios):** Hoje, Agenda (dia, semana, por profissional e lista de espera), Pacientes, Financeiro (recebido hoje por forma de pagamento e o que falta receber) e o Portal do paciente (confirmar presença, documentos, dados e direitos). Tudo abriu sem erro.
+
+### 13.5 Redesenho do front: especificação (09/12)
+
+- **Pedido do @Rocafa (07/12):** "está muito feio; faça um front de respeito, profissional, com referências e coisas que outros não têm".
+- **Decisões dele:**
+  - **liberar cor**, que substitui a ORDEM-001 do cinza e **ainda depende do ok do @Lopesloro**;
+  - **protótipo primeiro**: design system novo + 6 telas-chave numa branch própria, fora da `main` durante a Fase 0;
+  - **4 diferenciais**: transparência LGPD ("quem acessou meu prontuário" e "levar todos os dados"), Hoje ao vivo (sala de espera e risco de falta), Ajudante ⌘K e Atendimento com IA (revisão obrigatória, CFM 2.454).
+- **Referências consultadas em 08/12/2026:** Capterra (SimplePractice × Jane, Cliniko, iClinic), Pabau e Medicina S/A (Feegow). As fontes estão na §3 da especificação.
+- **Especificação:** `docs/02-produto/redesenho/2026-12-09-redesenho-front-spec.md`, na branch `front/redesenho-prototipo`.
+  - Inclui a paleta com contraste conferido por teste e a regra de que a cor nunca é o único sinal.
+  - As travas do cinza viram travas de "só cores da paleta" e de contraste.
+  - A "transparência LGPD" e a IA passam pelo Guardião antes de virar produto.
+- **Próximo passo:** a aprovação da especificação pelo @Rocafa. Depois, o plano de implementação e o protótipo.
