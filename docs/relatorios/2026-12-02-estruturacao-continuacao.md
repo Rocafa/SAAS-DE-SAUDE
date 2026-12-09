@@ -479,3 +479,14 @@ Pedido: "front de respeito, profissional, com referências e coisas que outros n
 Os 7 menores adiados foram corrigidos, cada um com teste: selo de status único (Status antigo removido); contraste testado para os pares que faltavam; cronômetro lido pelo leitor de tela (role="timer"); mesma janela de 120 dias do risco de falta na Hoje e na ficha; espera da sala no fuso da clínica (America/Sao_Paulo enquanto a clínica não tiver o próprio campo de fuso); modo foco sem faixa vazia no celular; recibos recentes com desempate no mesmo dia.
 
 **Verificação:** lint OK, typecheck OK, **495/495** testes de unidade, build com checar-cores OK, **E2E 235 passam (1 pulado, já existente)**.
+
+### 2026-12-09 — Visual profissional nas telas que faltavam (commit 25f2693)
+
+Pedido: "continue fazendo do jeito mais profissional possível". O redesenho tinha coberto 8 telas; as outras (página pública, acesso, Pacientes, Configurações, Mensagens, Relatórios, Ajuda, Documentos, Guias, portal…) ainda tinham bordas grossas e títulos sublinhados.
+
+- **Base comum** em `globals.css`: `cartao`, `cartao-link`, `campo`, `aviso` / `aviso-info` / `aviso-atencao` / `aviso-erro` e `flutuante` — mesma régua da spec (raio 12 px, borda 1 px, sombra leve) aplicada em 25+ telas.
+- **Página pública** refeita: recursos, diferenciais e chamada para a demonstração. Teste garante que não há números inventados (regra 6).
+- **Acesso** (entrar, esqueci a senha, escolher clínica, convite) em duas colunas com a marca.
+- **Pacientes** com avatar de iniciais, idade e contagem; **Configurações** com ícone por seção; **Mensagens** com avatar.
+
+**Verificação:** lint OK, typecheck OK, **502/502** testes de unidade, build com checar-cores OK, **E2E 235 passam (1 pulado, já existente)**, incluindo axe. Capturas atualizadas.
