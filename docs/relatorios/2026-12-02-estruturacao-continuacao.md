@@ -439,3 +439,23 @@ Nenhuma aprovação chegou entre 02/12 e 07/12, e a `main` não andou. Segui pel
   - As travas do cinza viram travas de "só cores da paleta" e de contraste.
   - A "transparência LGPD" e a IA passam pelo Guardião antes de virar produto.
 - **Próximo passo:** a aprovação da especificação pelo @Rocafa. Depois, o plano de implementação e o protótipo.
+
+### 13.6 Redesenho do front: especificação aprovada e plano escrito (09/12)
+
+- O @Rocafa **aprovou a especificação** em 09/12.
+- **Plano:** `docs/02-produto/redesenho/2026-12-09-redesenho-front-plano.md`, na branch `front/redesenho-prototipo`. São 13 tarefas, cada uma com teste antes do código:
+  1. tokens e travas de cor;
+  2. componentes base;
+  3. estrutura;
+  4. risco de falta;
+  5. Hoje ao vivo;
+  6. Agenda;
+  7. Ajudante como barra de comando;
+  8. Paciente;
+  9. Atendimento com IA;
+  10. Financeiro;
+  11. Portal e "Quem acessou";
+  12. "Seus dados são seus";
+  13. E2E e capturas.
+- **Decisão do plano:** a correção do modo de desenvolvimento **não** é copiada do #217, porque mexe na API e no `shared`. Para ver as telas, usa-se o build de produção mais o `start`.
+- **Próximo passo:** o @Rocafa revisa o plano e escolhe como executar.
