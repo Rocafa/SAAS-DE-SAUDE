@@ -60,15 +60,15 @@ function Agenda() {
         {titulo}
       </Titulo>
 
-      <nav aria-label="Jeito de ver a agenda" className="mb-4 flex flex-wrap gap-2">
+      <nav aria-label="Jeito de ver a agenda" className="mb-4 inline-flex flex-wrap gap-1 rounded-xl bg-superficie-2 p-1">
         {VISOES.map((v) => (
           <Link
             key={v.id}
             href={url(dia, v.id)}
             aria-current={ver === v.id ? 'page' : undefined}
             className={cn(
-              'flex min-h-12 items-center rounded-md border-2 px-4 no-underline',
-              ver === v.id ? 'border-borda-forte bg-principal font-bold text-principal-texto' : 'border-borda',
+              'flex min-h-12 items-center rounded-lg px-4 no-underline',
+              ver === v.id ? 'bg-marca font-bold text-principal-texto' : 'text-texto hover:bg-superficie',
             )}
           >
             {v.rotulo}

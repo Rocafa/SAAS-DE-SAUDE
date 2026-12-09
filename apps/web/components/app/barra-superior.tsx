@@ -42,7 +42,7 @@ export function BarraSuperior() {
         </button>
         {agora && (
           <p className="ml-auto hidden text-right text-[0.9rem] leading-tight text-texto-suave md:block">
-            <span className="block font-bold capitalize text-texto">
+            <span className="block font-bold text-texto first-letter:uppercase">
               {agora.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })}
             </span>
             {agora.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}

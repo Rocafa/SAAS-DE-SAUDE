@@ -8,7 +8,9 @@ import { CalendarClock, CalendarPlus, DoorOpen, Hourglass, Play, Trash2, UserX, 
 import Link from 'next/link';
 import { useMemo, useState, type DragEvent, type FormEvent, type ReactNode } from 'react';
 import { Botao } from '@/components/ui/botao';
-import { Carregando, Erro, Status, Vazio } from '@/components/ui/estados';
+import { Carregando, Erro, Vazio } from '@/components/ui/estados';
+import { SeloStatus } from '@/components/ui/selo-status';
+import { aparenciaDoStatus, CLASSES_DO_TOM } from '@/lib/status';
 import { conflito, diasDaSemana, porHorario, simultaneos } from '@/lib/agenda';
 import { acharPacientes } from '@/lib/ajudante/busca';
 import { deIsoLocal, formatarDia, paraIsoLocal } from '@/lib/ajudante/datas';
@@ -69,13 +71,18 @@ function Cartao({ base, a, compacto = false }: { base: Base; a: Agendamento; com
   const juntos = simultaneos(base.ags, a);
   const aberto = a.status === 'agendado' || a.status === 'confirmado';
   return (
-    <div className="flex flex-col gap-2 rounded-md border-2 border-borda bg-fundo p-3">
+    <div
+      className={cn(
+        'flex flex-col gap-2 rounded-xl border border-l-4 border-borda/40 bg-superficie p-3 shadow-[var(--sombra-cartao)]',
+        CLASSES_DO_TOM[aparenciaDoStatus(a.status).tom].faixa,
+      )}
+    >
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <span className="text-lg font-bold tabular-nums">{a.hora}</span>
         <Link href={`/pacientes/${a.pacienteId}`} className="text-lg font-bold">
           {nome}
         </Link>
-        <Status status={a.status} />
+        <SeloStatus status={a.status} />
       </div>
       <p className="text-[0.95rem] text-texto-suave">
         {prof?.nome}
@@ -90,7 +97,7 @@ function Cartao({ base, a, compacto = false }: { base: Base; a: Agendamento; com
         </p>
       )}
       {!compacto && cancelar ? (
-        <div role="alertdialog" aria-label="Confirmar cancelamento" className="flex flex-col gap-2 rounded-md border-[3px] border-borda-forte p-3">
+        <div role="alertdialog" aria-label="Confirmar cancelamento" className="flex flex-col gap-2 rounded-xl border-2 border-erro p-3">
           <p className="font-bold">
             Cancelar a consulta de {nome} {formatarDia(a.data, new Date())} às {a.hora}?
           </p>
@@ -173,7 +180,9 @@ export function VisaoDia({ dia }: { dia: string }) {
             <ol className="flex flex-col gap-4">
               {porHorario(base.ags).map((g) => (
                 <li key={g.hora} className="flex flex-col gap-2">
-                  <h3 className="text-[0.95rem] font-bold uppercase tracking-wide text-texto-suave">{g.hora}</h3>
+                  <h3 className="flex items-center gap-3 text-[0.95rem] font-bold tabular-nums text-texto-suave after:h-px after:flex-1 after:bg-borda/40">
+                    {g.hora}
+                  </h3>
                   {g.itens.map((a) => (
                     <Cartao key={a.id} base={base} a={a} />
                   ))}
@@ -249,9 +258,9 @@ export function VisaoSemana({ dia }: { dia: string }) {
                     void mover(base, e.dataTransfer.getData('text/plain'), d);
                   }}
                   className={cn(
-                    'flex min-h-28 flex-col gap-2 rounded-md border-2 p-2',
-                    d === hoje ? 'border-borda-forte' : 'border-borda',
-                    sobre === d && 'border-[3px] border-dashed border-borda-forte bg-superficie-2',
+                    'flex min-h-28 flex-col gap-2 rounded-xl border bg-superficie-2 p-2',
+                    d === hoje ? 'border-2 border-marca' : 'border-borda/40',
+                    sobre === d && 'border-2 border-dashed border-marca bg-marca-suave',
                   )}
                 >
                   <h3 className={cn('text-[0.95rem] capitalize', d === hoje ? 'font-bold' : '')}>
@@ -265,7 +274,7 @@ export function VisaoSemana({ dia }: { dia: string }) {
                       draggable={a.status === 'agendado' || a.status === 'confirmado'}
                       onDragStart={(e) => e.dataTransfer.setData('text/plain', a.id)}
                       data-agendamento={a.id}
-                      className="rounded-md border-2 border-borda bg-superficie open:bg-fundo"
+                      className="rounded-xl border border-borda/40 bg-superficie open:shadow-[var(--sombra-cartao)]"
                     >
                       <summary className="flex min-h-12 cursor-pointer list-none flex-col justify-center px-2 py-1 text-[0.9rem]">
                         <span className="font-bold tabular-nums">{a.hora}</span>
@@ -291,11 +300,11 @@ export function VisaoProfissional({ dia }: { dia: string }) {
   return (
     <Estados consulta={consulta}>
       {(base) => (
-        <div className="grid gap-4 lg:grid-cols-3">
+        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {base.profissionais.map((p) => {
             const deles = base.ags.filter((a) => a.profissionalId === p.id);
             return (
-              <section key={p.id} aria-labelledby={`prof-${p.id}`} className="flex flex-col gap-2">
+              <section key={p.id} aria-labelledby={`prof-${p.id}`} className="flex flex-col gap-2 rounded-xl bg-superficie-2 p-3">
                 <h3 id={`prof-${p.id}`} className="text-lg font-bold">
                   {p.nome}
                   <span className="block text-[0.95rem] font-normal text-texto-suave">
@@ -386,7 +395,7 @@ export function ListaEspera() {
               {consulta.dados.map((e) => {
                 const p = porId.get(e.pacienteId);
                 return (
-                  <li key={e.id} className="flex flex-col gap-2 rounded-md border-2 border-borda p-3">
+                  <li key={e.id} className="flex flex-col gap-2 rounded-xl border border-borda/40 bg-superficie p-3">
                     <p className="text-lg font-bold">{p ? nomeExibido(p) : 'Paciente'}</p>
                     <p>{e.preferencia}</p>
                     <p className="text-[0.95rem] text-texto-suave">Na lista desde {formatarDia(e.criadoEm, new Date())}</p>
