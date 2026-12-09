@@ -459,3 +459,17 @@ Nenhuma aprovação chegou entre 02/12 e 07/12, e a `main` não andou. Segui pel
   13. E2E e capturas.
 - **Decisão do plano:** a correção do modo de desenvolvimento **não** é copiada do #217, porque mexe na API e no `shared`. Para ver as telas, usa-se o build de produção mais o `start`.
 - **Próximo passo:** o @Rocafa revisa o plano e escolhe como executar.
+
+## 2026-12-09 — Redesenho do front (protótipo na branch `front/redesenho-prototipo`)
+
+Pedido: "front de respeito, profissional, com referências e coisas que outros não têm". Especificação e plano aprovados em `docs/02-produto/redesenho/`. As 13 tarefas foram executadas inline (TDD), com commit por tarefa. **Não foi para a `main`**: precisa do aval do @Lopesloro e dos sócios.
+
+**O que entrou:** paleta de saúde (marca petróleo, com cores de status) e trava de cores pela paleta no build e no E2E; menu lateral, barra superior (Ctrl K) e modo compacto; tela **Hoje ao vivo** (sala de espera em 4 colunas, risco de falta explicado e sem IA, vaga cancelada sugerida da lista de espera); Agenda com faixa de status; Ajudante como barra de comando; ficha do paciente em 2 colunas com linha do tempo; **atendimento em modo foco** com cronômetro e rascunho de IA (só demonstração, assinatura bloqueada sem "Revisei o rascunho"); Financeiro por forma de pagamento; Portal novo com **"Quem acessou seu prontuário"** (só a função, nunca o nome); "Seus dados são seus" em Mais.
+
+**Verificação final (apps/web):** lint OK, typecheck OK, **479/479** testes de unidade, build com `checar-cores` OK, **E2E completo 235 passam (1 pulado, já existente)**. Capturas novas em `docs/02-produto/telas/`.
+
+**Revisões:**
+- `revisor-codigo` (opus): BLOQUEADO → corrigido. Crítico: recarregar a página liberava assinar texto da IA (agora `iaPendenteRevisao` gravado no registro e recusado pela API). Importantes: o rascunho apagava o texto digitado; a atualização de 30 s recarregava o app inteiro; os Recentes do Ajudante passavam entre sessões. Todos corrigidos com teste. 7 menores adiados (ledger).
+- `guardiao-lgpd`: APROVADO COM RESSALVAS → R1 a R4 corrigidas (histórico de 120 dias, risco e "Oferecer vaga" só na demonstração; limpeza dos Recentes; rodapé exato; trava de teste para a API real não ter `rascunhoIA` nem `acessosAoProntuario`). C1 a C4 ficam como condição para a API real (RIPD-ia-escriba V1 a V5, log de auditoria imutável para "Quem acessou", consentimento de canal para oferecer vaga, risco de falta sem decisão automatizada).
+
+**Commits:** 17c3f5c..c8b05aa em `front/redesenho-prototipo` (já no remoto).
