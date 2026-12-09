@@ -473,3 +473,9 @@ Pedido: "front de respeito, profissional, com referências e coisas que outros n
 - `guardiao-lgpd`: APROVADO COM RESSALVAS → R1 a R4 corrigidas (histórico de 120 dias, risco e "Oferecer vaga" só na demonstração; limpeza dos Recentes; rodapé exato; trava de teste para a API real não ter `rascunhoIA` nem `acessosAoProntuario`). C1 a C4 ficam como condição para a API real (RIPD-ia-escriba V1 a V5, log de auditoria imutável para "Quem acessou", consentimento de canal para oferecer vaga, risco de falta sem decisão automatizada).
 
 **Commits:** 17c3f5c..c8b05aa em `front/redesenho-prototipo` (já no remoto).
+
+### 2026-12-09 — Pequenos itens da revisão do redesenho (commit b6b7c15)
+
+Os 7 menores adiados foram corrigidos, cada um com teste: selo de status único (Status antigo removido); contraste testado para os pares que faltavam; cronômetro lido pelo leitor de tela (role="timer"); mesma janela de 120 dias do risco de falta na Hoje e na ficha; espera da sala no fuso da clínica (America/Sao_Paulo enquanto a clínica não tiver o próprio campo de fuso); modo foco sem faixa vazia no celular; recibos recentes com desempate no mesmo dia.
+
+**Verificação:** lint OK, typecheck OK, **495/495** testes de unidade, build com checar-cores OK, **E2E 235 passam (1 pulado, já existente)**.
