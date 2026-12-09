@@ -10,9 +10,11 @@ import { useState } from 'react';
 import { useAviso } from '@/components/app/desfazer';
 import { useConsultaPortal, usePortal } from '@/components/portal/dados-portal';
 import { Botao } from '@/components/ui/botao';
-import { Carregando, Erro, Status, Vazio } from '@/components/ui/estados';
+import { Carregando, Erro, Vazio } from '@/components/ui/estados';
+import { SeloStatus } from '@/components/ui/selo-status';
 import { formatarDia } from '@/lib/ajudante/datas';
 import { mensagemParaTela, type ConsultaPortal } from '@/lib/api/portal';
+import { cn } from '@/lib/utils';
 
 export default function PortalConsultas() {
   const { api, atualizar, vinculo } = usePortal();
@@ -74,15 +76,24 @@ export default function PortalConsultas() {
         <Vazio titulo="Nenhuma consulta marcada" oQueFazer="Para marcar, fale com a clínica pelo WhatsApp ou pelo telefone." />
       ) : (
         <ul className="flex flex-col gap-3">
-          {ags.map((c) => (
-            <li key={c.id} className="flex flex-col gap-3 rounded-md border-2 border-borda p-4">
-              <p className="text-xl font-bold">
-                {formatarDia(c.data, new Date())} às {c.hora}
-              </p>
-              <p>{c.profissional}</p>
-              <Status status={c.status} />
+          {ags.map((c, i) => (
+            <li
+              key={c.id}
+              className={cn(
+                'flex flex-col gap-3 rounded-xl bg-superficie p-4 shadow-[var(--sombra-cartao)]',
+                i === 0 ? 'border-2 border-marca' : 'border border-borda/40',
+              )}
+            >
+              {i === 0 && <p className="text-[0.9rem] font-bold text-marca">Próxima consulta</p>}
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <p className={cn('font-bold leading-tight', i === 0 ? 'text-[1.75rem] first-letter:uppercase' : 'text-xl')}>
+                  {formatarDia(c.data, new Date())} às {c.hora}
+                </p>
+                <SeloStatus status={c.status} />
+              </div>
+              <p className="text-texto-suave">{c.profissional}</p>
               {cancelando === c.id ? (
-                <div role="alertdialog" aria-label="Confirmar" className="flex flex-col gap-2 rounded-md border-[3px] border-borda-forte p-3">
+                <div role="alertdialog" aria-label="Confirmar" className="flex flex-col gap-2 rounded-xl border-2 border-erro p-3">
                   <p className="font-bold">Avisar a clínica que {responsavel ? `${vinculo.primeiroNome} não vai` : 'você não vai'}?</p>
                   <p>O horário fica livre para outra pessoa e não dá para desfazer por aqui. Para marcar outro dia, fale com a clínica.</p>
                   <div className="flex flex-wrap gap-2">
@@ -117,8 +128,8 @@ export default function PortalConsultas() {
           ))}
         </ul>
       )}
-      <p className="mt-6 flex items-start gap-2 rounded-md border-2 border-dashed border-borda p-3">
-        <MessageCircle aria-hidden className="mt-0.5 size-6 shrink-0" />
+      <p className="mt-6 flex items-start gap-2 rounded-xl border border-info bg-superficie p-3">
+        <MessageCircle aria-hidden className="mt-0.5 size-6 shrink-0 text-info" />
         Para marcar ou trocar o horário, fale com a clínica pelo WhatsApp ou pelo telefone.
       </p>
     </>

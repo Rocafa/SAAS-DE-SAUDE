@@ -10,6 +10,7 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { useAviso } from '@/components/app/desfazer';
 import { useConsultaPortal, usePortal } from '@/components/portal/dados-portal';
+import { QuemAcessou } from '@/components/portal/quem-acessou';
 import { Botao } from '@/components/ui/botao';
 import { Carregando, Erro } from '@/components/ui/estados';
 import { mensagemParaTela, type PortalTipoDePedido } from '@/lib/api/portal';
@@ -20,14 +21,18 @@ export default function PortalDireitos() {
   const { api, atualizar, vinculo } = usePortal();
   const avisar = useAviso();
   const consulta = useConsultaPortal(async (a) => {
-    const [cons, pedidos] = await Promise.all([a.consentimentos(), a.pedidos()]);
-    return { cons, pedidos };
+    const [cons, pedidos, acessos] = await Promise.all([
+      a.consentimentos(),
+      a.pedidos(),
+      a.acessosAoProntuario ? a.acessosAoProntuario() : Promise.resolve(null),
+    ]);
+    return { cons, pedidos, acessos };
   });
   const [confirmando, setConfirmando] = useState<PortalTipoDePedido | null>(null);
   const [erro, setErro] = useState('');
   if (consulta.estado === 'carregando') return <Carregando />;
   if (consulta.estado === 'erro') return <Erro mensagem={consulta.mensagem} tentarDeNovo={consulta.tentarDeNovo} />;
-  const { cons, pedidos } = consulta.dados;
+  const { cons, pedidos, acessos } = consulta.dados;
   const responsavel = vinculo.agindoComo === 'responsavel_legal';
   // R1 (#75): no modo responsável os textos falam do paciente representado, não "de mim".
   const paciente = responsavel ? vinculo.primeiroNome : undefined;
@@ -163,6 +168,11 @@ export default function PortalDireitos() {
           </ul>
         )}
       </section>
+      {acessos && (
+        <div className="mt-8">
+          <QuemAcessou acessos={acessos} />
+        </div>
+      )}
     </>
   );
 }

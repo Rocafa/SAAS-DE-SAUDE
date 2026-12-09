@@ -51,10 +51,10 @@ function Estrutura({ children }: { children: ReactNode }) {
       </header>
       {responsavel && (
         <p role="status" className="mx-auto mt-3 w-full max-w-3xl px-4">
-          <span className="block rounded-md border-2 border-borda-forte p-3 font-bold">Você está agindo como responsável de {vinculo.primeiroNome}.</span>
+          <span className="block rounded-xl border-2 border-marca bg-marca-suave p-3 font-bold">Você está agindo como responsável de {vinculo.primeiroNome}.</span>
         </p>
       )}
-      <nav aria-label="Menu do portal" className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t-2 border-borda-forte bg-fundo md:static md:mx-auto md:mt-4 md:flex md:max-w-3xl md:gap-2 md:border-0 md:px-4">
+      <nav aria-label="Menu do portal" className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t border-borda/40 bg-superficie md:static md:mx-auto md:mt-4 md:flex md:max-w-3xl md:gap-1 md:rounded-xl md:border-0 md:bg-superficie-2 md:p-1">
         {menu.map((m) => {
           const Icone = m.icone;
           const ativo = m.rota === '/portal' ? pathname === '/portal' : pathname.startsWith(m.rota);
@@ -64,8 +64,8 @@ function Estrutura({ children }: { children: ReactNode }) {
               href={m.rota}
               aria-current={ativo ? 'page' : undefined}
               className={cn(
-                'flex min-h-16 flex-col items-center justify-center gap-0.5 border-t-4 text-[0.8rem] leading-tight no-underline md:min-h-12 md:flex-row md:gap-2 md:rounded-md md:border-2 md:px-4 md:text-base',
-                ativo ? 'border-borda-forte font-bold' : 'border-transparent md:border-borda',
+                'flex min-h-16 flex-col items-center justify-center gap-0.5 border-t-[3px] text-[0.8rem] leading-tight no-underline md:min-h-12 md:flex-1 md:flex-row md:gap-2 md:rounded-lg md:border-0 md:px-4 md:text-base',
+                ativo ? 'border-marca font-bold text-marca md:bg-marca md:text-principal-texto' : 'border-transparent text-texto md:hover:bg-superficie',
               )}
             >
               <Icone aria-hidden className="size-6" />

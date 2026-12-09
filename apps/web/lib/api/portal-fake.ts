@@ -300,6 +300,17 @@ export function criarApiPortalFake(opcoes: OpcoesPortalFake = {}): ClientePortal
       consentimentos.set(v.vinculoId, evs);
       return { resposta: estado(evs[f]) };
     },
+    async acessosAoProntuario() {
+      noVinculo();
+      const diasAtras = (d: number, h: number) => new Date(agora.getFullYear(), agora.getMonth(), agora.getDate() - d, h, 10).toISOString();
+      // Fictício: só a FUNÇÃO de quem acessou, nunca o nome.
+      return [
+        { quando: diasAtras(2, 14), funcao: 'Fisioterapeuta', motivo: 'Atendimento agendado' },
+        { quando: diasAtras(2, 13), funcao: 'Recepção', motivo: 'Confirmação da consulta (sem conteúdo clínico)' },
+        { quando: diasAtras(16, 10), funcao: 'Fisioterapeuta', motivo: 'Atendimento agendado' },
+        { quando: diasAtras(40, 9), funcao: 'Administração da clínica', motivo: 'Emissão de recibo (sem conteúdo clínico)' },
+      ];
+    },
     async historicoConsentimento(finalidade) {
       const v = noVinculo();
       return [...(consentimentos.get(v.vinculoId)?.[finalidadeValida(finalidade)] ?? [])];

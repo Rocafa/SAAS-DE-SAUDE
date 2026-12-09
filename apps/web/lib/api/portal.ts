@@ -58,6 +58,17 @@ export const ROTAS = {
 
 type R<K extends keyof typeof ROTAS> = RespostaPortal<(typeof ROTAS)[K]>;
 
+/**
+ * Um acesso ao prontuário, como o paciente vê: QUANDO, a FUNÇÃO de quem abriu e o MOTIVO.
+ * De propósito NÃO tem o nome da pessoa (LGPD: transparência sem expor o profissional).
+ */
+export interface AcessoProntuario {
+  /** Data e hora em ISO. */
+  quando: string;
+  funcao: string;
+  motivo: string;
+}
+
 export interface ClientePortal {
   vinculos(): Promise<R<'vinculos'>>;
   /** Troca o vínculo NA SESSÃO do servidor. Quem chama descarta todo o estado do portal. */
@@ -84,6 +95,8 @@ export interface ClientePortal {
   responderConsentimento(finalidade: string, resposta: 'sim' | 'nao'): Promise<R<'responderConsentimento'>>;
   desfazerConsentimento(finalidade: string): Promise<R<'desfazerConsentimento'>>;
   historicoConsentimento(finalidade: string): Promise<R<'historicoConsentimento'>>;
+  /** Opcional: só a demonstração tem por enquanto (dados fictícios). Últimos 90 dias, do mais novo ao mais antigo. */
+  acessosAoProntuario?(): Promise<AcessoProntuario[]>;
 }
 
 /**
