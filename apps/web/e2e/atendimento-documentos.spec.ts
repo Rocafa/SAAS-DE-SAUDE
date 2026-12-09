@@ -26,7 +26,7 @@ test.describe('Atendimento e prontuário', () => {
     await capturar(page, info, 'atendimento');
     await page.getByRole('link', { name: 'Atender' }).first().click();
 
-    await expect(page.getByRole('button', { name: 'Escriba de IA (em breve)' })).toBeDisabled();
+    await expect(page.getByRole('button', { name: 'Rascunho com IA (demonstração)' })).toBeEnabled();
     await page.getByLabel('Como o paciente chegou hoje').fill('Relata menos dor ao subir escada (fictício).');
     await page.getByLabel('Dor hoje (0 a 10)').selectOption('4');
     await page.getByLabel('Diagnóstico e prognóstico fisioterapêuticos').fill('Diagnóstico e prognóstico fictícios da demonstração.');
@@ -51,6 +51,24 @@ test.describe('Atendimento e prontuário', () => {
     await page.getByLabel(/vira adendo/).fill('Orientei gelo em casa (fictício).');
     await page.getByRole('button', { name: 'Adicionar adendo' }).click();
     await expect(page.getByText(/Adendo de hoje:/)).toBeVisible();
+  });
+
+  test('rascunho de IA não assina sem marcar "Revisei o rascunho"', async ({ page }) => {
+    await entrarComo(page, /Dra. Beatriz/);
+    await irPeloMenu(page, 'Atendimento');
+    await page.getByRole('link', { name: 'Atender' }).first().click();
+
+    await expect(page.locator('nav[aria-label="Menu principal"]:visible')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Rascunho com IA (demonstração)' }).click();
+    await expect(page.getByText('Rascunho da IA — revise antes de assinar')).toBeVisible();
+    await expect(page.getByLabel('Como o paciente chegou hoje')).toHaveValue(/Rascunho fictício/);
+    await expect(page.getByRole('button', { name: 'Assinar' })).toBeDisabled();
+
+    await page.getByLabel('Revisei o rascunho').check();
+    await expect(page.getByRole('button', { name: 'Assinar' })).toBeEnabled();
+
+    await page.getByRole('button', { name: 'Sair do modo foco' }).click();
+    await expect(page.locator('nav[aria-label="Menu principal"]:visible')).toHaveCount(1);
   });
 
   test('TO registra diagnóstico, exames e nível de assistência sem relaxar objetivo e atividades', async ({ page }) => {

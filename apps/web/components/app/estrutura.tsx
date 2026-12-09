@@ -8,7 +8,7 @@
 import { CalendarDays, HeartPulse, Home, Menu, Rows3, Stethoscope, Users, Wallet } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import type { ReactNode } from 'react';
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { SemInternet } from '@/components/ui/estados';
 import type { Alvo } from '@/lib/ajudante/catalogo';
 import { cn } from '@/lib/utils';
@@ -37,14 +37,40 @@ function ativo(pathname: string, rota: string) {
   return pathname === rota || pathname.startsWith(`${rota}/`);
 }
 
+/**
+ * Modo foco (atendimento): esconde o menu lateral e a barra inferior. A tela que quer foco liga com
+ * `useModoFoco(true)`; ao sair da tela ele desliga sozinho.
+ */
+const ContextoFoco = createContext<{ foco: boolean; setFoco: (v: boolean) => void }>({ foco: false, setFoco: () => {} });
+
+export function useModoFoco(ligarAoAbrir: boolean) {
+  const ctx = useContext(ContextoFoco);
+  const { setFoco } = ctx;
+  useEffect(() => {
+    if (!ligarAoAbrir) return;
+    setFoco(true);
+    return () => setFoco(false);
+  }, [ligarAoAbrir, setFoco]);
+  return ctx;
+}
+
 export function Estrutura({ children }: { children: ReactNode }) {
+  const [foco, setFoco] = useState(false);
+  return (
+    <ContextoFoco.Provider value={{ foco, setFoco }}>
+      <EstruturaInterna foco={foco}>{children}</EstruturaInterna>
+    </ContextoFoco.Provider>
+  );
+}
+
+function EstruturaInterna({ children, foco }: { children: ReactNode; foco: boolean }) {
   const pathname = usePathname();
   const online = useOnline();
   const { usuario } = useDados();
   const [densidade, mudarDensidade] = useDensidade();
 
   return (
-    <div className='min-h-dvh md:pl-60'>
+    <div className={cn('min-h-dvh', !foco && 'md:pl-60')}>
       <a
         href='#conteudo'
         className='sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[80] focus:rounded-md focus:bg-fundo focus:p-3 focus:font-bold'
@@ -54,7 +80,7 @@ export function Estrutura({ children }: { children: ReactNode }) {
 
       <nav
         aria-label='Menu principal'
-        className='fixed inset-y-0 left-0 z-30 hidden w-60 flex-col gap-1 border-r border-borda/40 bg-superficie p-3 md:flex'
+        className={cn('fixed inset-y-0 left-0 z-30 hidden w-60 flex-col gap-1 border-r border-borda/40 bg-superficie p-3', !foco && 'md:flex')}
       >
         <div className='mb-3 flex items-center gap-3 px-2 pb-3 pt-2'>
           <span aria-hidden className='grid size-10 shrink-0 place-items-center rounded-xl bg-marca text-principal-texto'>
@@ -98,14 +124,14 @@ export function Estrutura({ children }: { children: ReactNode }) {
       <div className='flex min-h-dvh flex-col pb-52 md:pb-28'>
         {!online && <SemInternet />}
         <BarraSuperior />
-        <main id='conteudo' tabIndex={-1} className='mx-auto w-full max-w-6xl flex-1 px-4 py-6 md:px-8'>
+        <main id='conteudo' tabIndex={-1} className={cn('mx-auto w-full flex-1 px-4 py-6 md:px-8', foco ? 'max-w-7xl' : 'max-w-6xl')}>
           {children}
         </main>
       </div>
 
       <nav
         aria-label='Menu principal'
-        className='fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-borda/40 bg-superficie md:hidden'
+        className={cn('fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-borda/40 bg-superficie md:hidden', foco && 'hidden')}
       >
         {MENU.filter((m) => m.celular).map((m) => {
           const Icone = m.icone;

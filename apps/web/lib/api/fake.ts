@@ -565,6 +565,15 @@ export function criarApiFake(opcoes: OpcoesFake = {}): ApiClinica {
       return resposta(ev.sort((a, b) => (b.data + (b.hora ?? '')).localeCompare(a.data + (a.hora ?? ''))));
     },
 
+    rascunhoIA: (agendamentoId) => {
+      const a = agendamentos.find((x) => x.id === agendamentoId);
+      const tipo = TIPOS.find((t) => t.id === a?.tipoId)?.nome ?? 'atendimento';
+      return resposta({
+        texto: `Rascunho fictício (${tipo.toLowerCase()}): paciente relata melhora desde a última sessão. Conduta mantida; reavaliar na próxima consulta.`,
+        origem: 'demonstracao' as const,
+      });
+    },
+
     listarRegistros: (pacienteId) =>
       resposta(registros.filter((r) => r.pacienteId === pacienteId).map(visivel).sort((a, b) => b.data.localeCompare(a.data))),
     obterRegistroDoAgendamento: (agendamentoId) => {

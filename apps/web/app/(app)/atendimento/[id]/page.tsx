@@ -2,22 +2,45 @@
 
 /**
  * Tela de atendimento: evolução pelo modelo do nicho, rascunho salvo sozinho, histórico e "Assinar".
- * Psicologia fica em compartimento separado e marcado. Escriba de IA: só aviso, DESLIGADO
- * (veto do Guardião até cumprir as condições; Res. CFM 2.454/2026 exige revisão humana).
+ * Psicologia fica em compartimento separado e marcado. Abre em modo foco (sem menu), com cronômetro.
+ * Rascunho com IA: só aparece se a API tiver `rascunhoIA` (hoje, só a demonstração, com texto fixo e
+ * fictício); nunca assina sem "Revisei o rascunho" (Res. CFM 2.454/2026 exige revisão humana).
  */
-import { CheckCircle2, FilePlus2, Lock, Mic, PenLine, ShieldCheck } from 'lucide-react';
+import { CheckCircle2, FilePlus2, Lock, Maximize2, Minimize2, PenLine, ShieldCheck, Sparkles, Timer } from 'lucide-react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { useConsulta, useDados } from '@/components/app/dados';
 import { useAviso } from '@/components/app/desfazer';
+import { useModoFoco } from '@/components/app/estrutura';
+import { podeAssinar, RascunhoIA } from '@/components/app/rascunho-ia';
+import { Cartao } from '@/components/ui/cartao';
 import { Botao } from '@/components/ui/botao';
 import { Carregando, Erro, Vazio } from '@/components/ui/estados';
 import { formatarDia } from '@/lib/ajudante/datas';
-import { nomeExibido, type Registro } from '@/lib/api/tipos';
+import { nomeExibido, type RascunhoIA as Rascunho, type Registro } from '@/lib/api/tipos';
 import { MODELOS, ehPerfilClinico, faltasParaAssinar, modeloDoProfissional } from '@/lib/prontuario';
 
-const CAMPO = 'w-full rounded-md border-2 border-borda-forte bg-fundo p-3 text-lg';
+const CAMPO = 'w-full rounded-xl border-2 border-borda bg-superficie p-3 text-lg focus:border-marca';
+
+/** Tempo desde que a tela abriu (só visual; não é gravado). */
+function Cronometro() {
+  const [inicio] = useState(() => Date.now());
+  const [agora, setAgora] = useState(() => Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setAgora(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, []);
+  const seg = Math.floor((agora - inicio) / 1000);
+  const mm = String(Math.floor(seg / 60)).padStart(2, '0');
+  const ss = String(seg % 60).padStart(2, '0');
+  return (
+    <span className="inline-flex items-center gap-2 rounded-full bg-superficie-2 px-3 py-1 font-bold tabular-nums" aria-label={`Tempo de atendimento: ${mm} minutos e ${ss} segundos`}>
+      <Timer aria-hidden className="size-5 text-marca" />
+      {mm}:{ss}
+    </span>
+  );
+}
 
 export default function PaginaAtender() {
   const { id } = useParams<{ id: string }>();
@@ -44,6 +67,10 @@ export default function PaginaAtender() {
   const [erro, setErro] = useState('');
   const [confirmando, setConfirmando] = useState(false);
   const [adendo, setAdendo] = useState('');
+  const [rascunho, setRascunho] = useState<Rascunho | null>(null);
+  const [revisado, setRevisado] = useState(false);
+  const [gerando, setGerando] = useState(false);
+  const { foco, setFoco } = useModoFoco(true);
   const carregado = useRef(false);
   const mudou = useRef(false);
 
@@ -92,10 +119,36 @@ export default function PaginaAtender() {
   const assinado = registro?.status === 'assinado';
   const nome = nomeExibido(paciente);
 
+  const usouIA = rascunho !== null;
+
+  async function pedirRascunho() {
+    if (!api.rascunhoIA) return;
+    setGerando(true);
+    try {
+      const r = await api.rascunhoIA(id);
+      const alvo = def.campos.find((c) => c.tipo !== 'escala');
+      if (alvo) {
+        mudou.current = true;
+        setCampos((x) => ({ ...x, [alvo.id]: r.texto }));
+      }
+      setRascunho(r);
+      setRevisado(false);
+    } catch (e) {
+      setErro(e instanceof Error ? e.message : 'Não deu para gerar o rascunho.');
+    } finally {
+      setGerando(false);
+    }
+  }
+
   async function assinar() {
     const faltas = faltasParaAssinar(modelo, campos);
     if (faltas.length) {
       setErro(faltas.join(' '));
+      setConfirmando(false);
+      return;
+    }
+    if (!podeAssinar(campos, usouIA, revisado)) {
+      setErro('Marque “Revisei o rascunho” antes de assinar.');
       setConfirmando(false);
       return;
     }
@@ -129,10 +182,19 @@ export default function PaginaAtender() {
   return (
     <article className="flex flex-col gap-6">
       <header className="flex flex-col gap-1">
-        <p className="text-[0.95rem] font-bold uppercase tracking-wide text-texto-suave">
-          Atendimento · {formatarDia(ag.data, new Date())} às {ag.hora}
-        </p>
-        <h1 className="text-[2rem] font-bold leading-tight">{nome}</h1>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="text-[0.95rem] font-bold text-texto-suave">
+            Atendimento · {formatarDia(ag.data, new Date())} às {ag.hora}
+          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            <Cronometro />
+            <Botao variante="contorno" tamanho="pequeno" onClick={() => setFoco(!foco)}>
+              {foco ? <Minimize2 aria-hidden /> : <Maximize2 aria-hidden />}
+              {foco ? 'Sair do modo foco' : 'Voltar ao modo foco'}
+            </Botao>
+          </div>
+        </div>
+        <h1 className="text-[1.75rem] font-bold leading-tight">{nome}</h1>
         <p className="text-texto-suave">
           {profissional?.nome} · {def.nome}
           {ehPerfilClinico(usuario) && (
@@ -144,6 +206,32 @@ export default function PaginaAtender() {
         </p>
       </header>
 
+      <div className="grid items-start gap-6 lg:grid-cols-[18rem_minmax(0,1fr)]">
+      <aside aria-label="Resumo do paciente" className="flex flex-col gap-4 lg:sticky lg:top-24">
+        <Cartao titulo="Resumo">
+          <dl className="flex flex-col gap-3 text-[0.95rem]">
+            <div>
+              <dt className="font-bold">Alertas</dt>
+              <dd className="text-texto-suave">{modelo === 'psicologia' ? 'Registro sigiloso (psicologia).' : 'Nenhum alerta cadastrado.'}</dd>
+            </div>
+            <div>
+              <dt className="font-bold">Última evolução</dt>
+              <dd className="text-texto-suave">
+                {historico[0]
+                  ? historico[0].conteudoOculto
+                    ? 'Conteúdo restrito ao profissional autor.'
+                    : `${formatarDia(historico[0].data, new Date())}: ${MODELOS[historico[0].modelo].campos.map((c) => historico[0]!.campos[c.id]).filter(Boolean)[0] ?? '—'}`
+                  : 'Primeiro atendimento.'}
+              </dd>
+            </div>
+            <div>
+              <dt className="font-bold">Plano</dt>
+              <dd className="text-texto-suave">{def.nome}</dd>
+            </div>
+          </dl>
+        </Cartao>
+      </aside>
+      <div className="flex min-w-0 flex-col gap-6">
       {modelo === 'psicologia' && (
         <p className="flex items-start gap-3 rounded-md border-[3px] border-double border-borda-forte p-3">
           <Lock aria-hidden className="mt-0.5 size-6 shrink-0" />
@@ -197,16 +285,21 @@ export default function PaginaAtender() {
             </p>
           </div>
 
-          <div className="flex flex-col gap-2 rounded-md border-2 border-dashed border-borda p-3">
-            <Botao variante="suave" disabled className="self-start">
-              <Mic aria-hidden />
-              Escriba de IA (em breve)
-            </Botao>
-            <p className="text-texto-suave">
-              Em breve: a IA escreve um rascunho a partir da consulta e <strong>você revisa antes de assinar</strong>. Fica
-              desligado até cumprir as regras de privacidade e o consentimento do paciente.
-            </p>
-          </div>
+          {rascunho ? (
+            <RascunhoIA rascunho={rascunho} revisado={revisado} onRevisado={setRevisado} />
+          ) : (
+            api.rascunhoIA && (
+              <div className="flex flex-col gap-2 rounded-xl border border-dashed border-marca bg-marca-suave p-3">
+                <Botao variante="contorno" onClick={pedirRascunho} disabled={gerando} className="self-start">
+                  <Sparkles aria-hidden />
+                  {gerando ? 'Escrevendo o rascunho…' : 'Rascunho com IA (demonstração)'}
+                </Botao>
+                <p className="text-[0.95rem] text-texto-suave">
+                  A IA escreve um rascunho e <strong>você revisa antes de assinar</strong>. Nesta demonstração o texto é fixo e fictício.
+                </p>
+              </div>
+            )
+          )}
 
           {def.campos.map((c) => (
             <div key={c.id} className="flex flex-col gap-2">
@@ -255,13 +348,13 @@ export default function PaginaAtender() {
           ))}
 
           {erro && (
-            <p role="alert" className="rounded-md border-[3px] border-borda-forte p-3 font-bold">
+            <p role="alert" className="rounded-xl border-2 border-erro p-3 font-bold text-erro">
               ⚠ {erro}
             </p>
           )}
 
           {confirmando ? (
-            <div role="alertdialog" aria-label="Confirmar assinatura" className="flex flex-col gap-3 rounded-md border-[3px] border-borda-forte p-4">
+            <div role="alertdialog" aria-label="Confirmar assinatura" className="flex flex-col gap-3 rounded-xl border-2 border-marca bg-superficie p-4">
               <p className="font-bold">Assinar a evolução de {nome}?</p>
               <p>Depois de assinada ela não muda mais. Se precisar corrigir, você adiciona um adendo.</p>
               <p className="text-texto-suave">Assinatura eletrônica da plataforma. A assinatura com certificado ICP-Brasil entra depois.</p>
@@ -276,13 +369,16 @@ export default function PaginaAtender() {
               </div>
             </div>
           ) : (
-            <Botao tamanho="grande" onClick={() => setConfirmando(true)} className="self-start">
+            <Botao tamanho="grande" onClick={() => setConfirmando(true)} disabled={usouIA && !revisado} className="self-start">
               <PenLine aria-hidden />
               Assinar
             </Botao>
           )}
         </section>
       )}
+
+      </div>
+      </div>
 
       {ehPerfilClinico(usuario) && (
       <section aria-labelledby="t-historico">
@@ -294,7 +390,7 @@ export default function PaginaAtender() {
         ) : (
           <ul className="flex flex-col gap-2">
             {historico.map((r) => (
-              <li key={r.id} className="rounded-md border-2 border-borda p-3">
+              <li key={r.id} className="rounded-xl border border-borda/40 bg-superficie p-3">
                 <p className="font-bold">
                   {formatarDia(r.data, new Date())} · {MODELOS[r.modelo].nome}
                   {r.restrito ? ' · sigiloso' : ''}

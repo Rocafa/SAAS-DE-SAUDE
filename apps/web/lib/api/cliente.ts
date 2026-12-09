@@ -12,6 +12,7 @@ import type {
   Guia,
   NovaGuia,
   EventoLinhaTempo,
+  RascunhoIA,
   ItemEspera,
   ListaPacientes,
   NovoPaciente,
@@ -89,6 +90,8 @@ export interface ApiClinica {
   /** Anexo clínico (exame, laudo, imagem) só tem nome para quem cuida do paciente. */
   listarAnexos(pacienteId: string): Promise<Anexo[]>;
   linhaDoTempo(pacienteId: string): Promise<EventoLinhaTempo[]>;
+  /** Opcional: só a demonstração tem (texto fixo e fictício). A API real não tem até o aval do Guardião LGPD. */
+  rascunhoIA?(agendamentoId: string): Promise<RascunhoIA>;
 
   /**
    * Registros do paciente. `campos` e `adendos` só vêm para PERFIL CLÍNICO com VÍNCULO DE CUIDADO

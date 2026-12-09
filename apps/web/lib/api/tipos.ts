@@ -136,6 +136,12 @@ export interface Anexo {
   conteudoOculto?: boolean;
 }
 
+/** Rascunho de evolução sugerido pela IA. Sempre exige revisão humana antes de assinar. */
+export interface RascunhoIA {
+  texto: string;
+  origem: 'demonstracao';
+}
+
 export interface EventoLinhaTempo {
   data: string;
   hora?: string;
