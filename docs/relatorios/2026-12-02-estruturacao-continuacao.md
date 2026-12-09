@@ -490,3 +490,14 @@ Pedido: "continue fazendo do jeito mais profissional possível". O redesenho tin
 - **Pacientes** com avatar de iniciais, idade e contagem; **Configurações** com ícone por seção; **Mensagens** com avatar.
 
 **Verificação:** lint OK, typecheck OK, **502/502** testes de unidade, build com checar-cores OK, **E2E 235 passam (1 pulado, já existente)**, incluindo axe. Capturas atualizadas.
+
+### 2026-12-09 — Acabamento do visual (commit fda606f)
+
+Pedido: "continue fazendo e tudo certinho e profissional". Revisão de computador, celular e tema escuro:
+
+- Menu lateral virou coluna da grade (preso no topo ao rolar); as capturas de página inteira deixaram de sair cortadas, e a captura passa a começar do topo.
+- Seletores de Relatórios e da troca de usuário (Mais) no mesmo padrão da Agenda; escolha do documento em cartões; prévia do documento como folha com sombra; caixas de marcar na cor da marca; "Cadastrar guia" no título.
+- Tema escuro: o painel da marca (entrar) e a faixa final da página pública usam o tom escuro da marca em vez de um bloco verde claro.
+- Celular: telefone não é mais cortado na lista de pacientes; o nome da marca fica numa linha.
+
+**Verificação:** lint OK, typecheck OK, **502/502** testes de unidade, build com checar-cores OK, **E2E 235 passam (1 pulado, já existente)**. Capturas atualizadas.
