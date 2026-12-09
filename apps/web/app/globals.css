@@ -63,6 +63,7 @@
   --foco-halo: #ffffff;
   --sombra-cartao: 0 1px 2px rgba(16, 21, 21, 0.06);
   --alvo-minimo: 48px;
+  --espaco-cartao: 1.25rem;
   color-scheme: light;
 }
 
@@ -88,6 +89,11 @@
     --sombra-cartao: none;
     color-scheme: dark;
   }
+}
+
+/* Tela compacta (recepção): aperta o espaço dos cartões, nunca o alvo mínimo de 48 px. */
+[data-densidade='compacto'] {
+  --espaco-cartao: 0.75rem;
 }
 
 /* Base em camada: as classes utilitárias (ex.: texto de botão em link) vencem. */

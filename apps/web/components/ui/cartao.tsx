@@ -14,7 +14,7 @@ export function Cartao({
   className?: string;
 }) {
   return (
-    <section className={cn('rounded-xl border border-borda/40 bg-superficie p-5 shadow-[var(--sombra-cartao)]', className)}>
+    <section className={cn('rounded-xl border border-borda/40 bg-superficie p-[var(--espaco-cartao)] shadow-[var(--sombra-cartao)]', className)}>
       {(titulo || acao) && (
         <header className="mb-3 flex items-center justify-between gap-3">
           {titulo && <h2 className="text-[1.125rem] font-bold leading-tight">{titulo}</h2>}

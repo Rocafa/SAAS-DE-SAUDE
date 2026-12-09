@@ -21,7 +21,7 @@ export function NumeroPainel({
       {detalhe && <span className="mt-1.5 block text-[0.85rem] text-texto-suave">{detalhe}</span>}
     </>
   );
-  const classe = 'block min-h-12 rounded-xl border border-borda/40 bg-superficie p-4 shadow-[var(--sombra-cartao)]';
+  const classe = 'block min-h-12 rounded-xl border border-borda/40 bg-superficie p-[var(--espaco-cartao)] shadow-[var(--sombra-cartao)]';
   return href ? (
     <Link href={href} className={cn(classe, 'no-underline hover:border-marca')}>
       {corpo}

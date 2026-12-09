@@ -1,17 +1,20 @@
 'use client';
 
 /**
- * Estrutura da área logada: no computador, menu lateral fixo com 6 itens; no celular, barra
- * inferior com 4 itens + "Mais". Ícone sempre acompanhado de texto, nada escondido em hover.
+ * Estrutura da área logada: no computador, menu lateral fixo (240 px) com 6 itens, nome da clínica,
+ * usuário e densidade, e barra superior com o Ajudante. No celular, barra inferior com 4 itens + "Mais".
+ * Ícone sempre acompanhado de texto, nada escondido em hover.
  */
-import { CalendarDays, Home, Menu, Stethoscope, Users, Wallet } from 'lucide-react';
+import { CalendarDays, HeartPulse, Home, Menu, Rows3, Stethoscope, Users, Wallet } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { SemInternet } from '@/components/ui/estados';
 import type { Alvo } from '@/lib/ajudante/catalogo';
 import { cn } from '@/lib/utils';
+import { BarraSuperior } from './barra-superior';
 import { useDados, useOnline } from './dados';
+import { useDensidade } from './densidade';
 
 interface ItemMenu {
   rotulo: string;
@@ -37,25 +40,28 @@ function ativo(pathname: string, rota: string) {
 export function Estrutura({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const online = useOnline();
-  const { usuario, modo } = useDados();
+  const { usuario } = useDados();
+  const [densidade, mudarDensidade] = useDensidade();
 
   return (
-    <div className="min-h-dvh md:pl-64">
+    <div className='min-h-dvh md:pl-60'>
       <a
-        href="#conteudo"
-        className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[80] focus:rounded-md focus:bg-fundo focus:p-3 focus:font-bold"
+        href='#conteudo'
+        className='sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[80] focus:rounded-md focus:bg-fundo focus:p-3 focus:font-bold'
       >
         Pular para o conteúdo
       </a>
 
       <nav
-        aria-label="Menu principal"
-        className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col gap-1 border-r-2 border-borda bg-superficie p-3 md:flex"
+        aria-label='Menu principal'
+        className='fixed inset-y-0 left-0 z-30 hidden w-60 flex-col gap-1 border-r border-borda/40 bg-superficie p-3 md:flex'
       >
-        <p className="px-3 pb-4 pt-2 text-lg font-bold leading-tight">
-          {usuario?.clinica ?? 'Clínica'}
-          <span className="block text-[0.9rem] font-normal text-texto-suave">{usuario?.nome ?? ' '}</span>
-        </p>
+        <div className='mb-3 flex items-center gap-3 px-2 pb-3 pt-2'>
+          <span aria-hidden className='grid size-10 shrink-0 place-items-center rounded-xl bg-marca text-principal-texto'>
+            <HeartPulse className='size-6' />
+          </span>
+          <p className='text-[1rem] font-bold leading-tight'>{usuario?.clinica ?? 'Clínica'}</p>
+        </div>
         {MENU.map((m) => {
           const Icone = m.icone;
           const eh = ativo(pathname, m.rota);
@@ -66,32 +72,40 @@ export function Estrutura({ children }: { children: ReactNode }) {
               data-assist-id={m.alvo}
               aria-current={eh ? 'page' : undefined}
               className={cn(
-                'flex min-h-14 items-center gap-3 rounded-md border-2 px-3 text-lg no-underline',
-                eh ? 'border-borda-forte bg-fundo font-bold' : 'border-transparent hover:border-borda',
+                'relative flex min-h-12 items-center gap-3 rounded-xl px-3 text-[1.05rem] no-underline',
+                eh ? 'bg-marca-suave font-bold text-marca before:absolute before:inset-y-2 before:left-0 before:w-[3px] before:rounded-full before:bg-marca' : 'text-texto hover:bg-superficie-2',
               )}
             >
-              <Icone aria-hidden className={cn('size-6', eh && 'stroke-[2.75]')} />
+              <Icone aria-hidden className='size-5' strokeWidth={eh ? 2.5 : 1.75} />
               {m.rotulo}
             </Link>
           );
         })}
+        <div className='mt-auto border-t border-borda/40 px-2 pt-3'>
+          <p className='text-[0.95rem] font-bold leading-tight'>{usuario?.nome ?? ' '}</p>
+          <button
+            type='button'
+            aria-pressed={densidade === 'compacto'}
+            onClick={() => mudarDensidade(densidade === 'compacto' ? 'confortavel' : 'compacto')}
+            className='mt-2 flex min-h-12 w-full items-center gap-2 rounded-xl px-2 text-left text-[0.9rem] text-texto-suave hover:bg-superficie-2'
+          >
+            <Rows3 aria-hidden className='size-5' />
+            {densidade === 'compacto' ? 'Tela compacta: ligada' : 'Tela compacta: desligada'}
+          </button>
+        </div>
       </nav>
 
-      <div className="flex min-h-dvh flex-col pb-52 md:pb-28">
+      <div className='flex min-h-dvh flex-col pb-52 md:pb-28'>
         {!online && <SemInternet />}
-        {modo === 'fake' && (
-          <p className="border-b-2 border-borda bg-superficie-2 px-4 py-2 text-center text-[0.95rem] font-bold">
-            Demonstração com pacientes fictícios. Nenhum dado é real nem é gravado de verdade.
-          </p>
-        )}
-        <main id="conteudo" tabIndex={-1} className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 md:px-8">
+        <BarraSuperior />
+        <main id='conteudo' tabIndex={-1} className='mx-auto w-full max-w-6xl flex-1 px-4 py-6 md:px-8'>
           {children}
         </main>
       </div>
 
       <nav
-        aria-label="Menu principal"
-        className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t-2 border-borda-forte bg-fundo md:hidden"
+        aria-label='Menu principal'
+        className='fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-borda/40 bg-superficie md:hidden'
       >
         {MENU.filter((m) => m.celular).map((m) => {
           const Icone = m.icone;
@@ -103,11 +117,11 @@ export function Estrutura({ children }: { children: ReactNode }) {
               data-assist-id={m.alvo}
               aria-current={eh ? 'page' : undefined}
               className={cn(
-                'flex min-h-16 flex-col items-center justify-center gap-0.5 border-t-4 text-[0.8rem] leading-tight no-underline',
-                eh ? 'border-borda-forte font-bold' : 'border-transparent',
+                'flex min-h-16 flex-col items-center justify-center gap-0.5 border-t-[3px] text-[0.8rem] leading-tight no-underline',
+                eh ? 'border-marca font-bold text-marca' : 'border-transparent text-texto-suave',
               )}
             >
-              <Icone aria-hidden className={cn('size-6', eh && 'stroke-[2.75]')} />
+              <Icone aria-hidden className='size-6' strokeWidth={eh ? 2.5 : 1.75} />
               {m.rotulo}
             </Link>
           );
