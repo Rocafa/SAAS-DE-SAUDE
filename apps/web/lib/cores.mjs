@@ -1,6 +1,6 @@
 /**
- * Acha cores com matiz (não cinza) num texto CSS. Usado pelo build (scripts/checar-cinza.mjs)
- * e pelos testes. Cinza = vermelho, verde e azul iguais (ou croma zero nos espaços OKLCH/LAB).
+ * Acha cores num texto CSS: com matiz (coresNaoCinza) ou fora da paleta do design system (coresForaDaPaleta).
+ * Usado pelo build (scripts/checar-cores.mjs), pelos testes e pelo E2E. Cinza = vermelho, verde e azul iguais.
  */
 
 const NOMEADAS = [
@@ -87,6 +87,44 @@ export function coresNaoCinza(css) {
     for (const n of valor.matchAll(reNome)) achadas.push(n[1]);
   }
   return achadas;
+}
+
+/** "#abc" ou "#aabbcc[dd]" → "aabbcc" (sem alfa, minúsculas). */
+function rgbHex(hex) {
+  const h = hex.replace('#', '').toLowerCase();
+  if (h.length <= 4) return h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
+  return h.slice(0, 6);
+}
+
+/**
+ * Paleta do design system: todo hexadecimal declarado como token (`--nome: #xxxxxx`) em app/globals.css,
+ * no claro e no escuro, mais preto e branco. Guardada como "aabbcc" (RGB, sem alfa).
+ * @param {string} css @returns {Set<string>}
+ */
+export function paletaDoCss(css) {
+  const p = new Set(['000000', 'ffffff']);
+  for (const m of css.matchAll(/--[\w-]+:\s*#([0-9a-f]{6})\b/gi)) p.add(m[1].toLowerCase());
+  return p;
+}
+
+/**
+ * Cores do CSS que não estão na paleta. Aprova cinza puro (como antes) e qualquer cor cujo RGB, sem o
+ * alfa, seja um token: `rgba(11, 93, 91, 0.1)` é o `--marca` com transparência.
+ * @param {string} css @param {Set<string>} paleta @returns {string[]}
+ */
+export function coresForaDaPaleta(css, paleta) {
+  const daPaleta = (cor) => {
+    const hex = cor.match(/^#([0-9a-f]{3,8})$/i);
+    if (hex) return paleta.has(rgbHex(cor));
+    const rgb = cor.match(/^rgba?\(([^()]*)\)$/i);
+    if (rgb) {
+      const [r, g, b] = numeros(rgb[1].replace(/%/g, '')).map((v) => Math.round(v));
+      const h = [r, g, b].map((v) => v.toString(16).padStart(2, '0')).join('');
+      return paleta.has(h);
+    }
+    return false;
+  };
+  return coresNaoCinza(css).filter((cor) => !daPaleta(cor));
 }
 
 /** Contraste WCAG entre duas cores hexadecimais. */

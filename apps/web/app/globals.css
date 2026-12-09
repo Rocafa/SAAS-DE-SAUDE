@@ -1,10 +1,10 @@
 @import 'tailwindcss';
 
 /*
- * Design system em CINZA (preferência do sócio): só preto, branco e escala de cinza.
- * NUNCA azul, nem em link, foco ou gráfico. Estado e alerta mudam por peso, borda, ícone e texto.
- * Contraste do texto >= 7:1 (AAA) — conferido em lib/design.test.ts.
- * scripts/checar-cinza.mjs reprova o build se aparecer qualquer cor com matiz no CSS final.
+ * Design system com paleta de saúde (redesenho de 12/2026; substitui a ORDEM-001, que era só cinza).
+ * Toda cor vem DESTES tokens: a paleta padrão do Tailwind está apagada e scripts/checar-cores.mjs
+ * reprova o build se o CSS final tiver cor fora deles. A cor nunca é o único sinal: status sempre
+ * com ícone e texto. Contraste conferido em lib/design.test.ts (texto >= 7:1, selos >= 4,5:1).
  */
 
 @custom-variant dark (@media (prefers-color-scheme: dark));
@@ -21,8 +21,8 @@
 
   --radius-sm: 0.375rem;
   --radius-md: 0.625rem;
-  --radius-lg: 0.875rem;
-  --radius-xl: 1.25rem;
+  --radius-lg: 0.75rem;
+  --radius-xl: 0.75rem;
 }
 
 @theme inline {
@@ -35,35 +35,57 @@
   --color-borda-forte: var(--borda-forte);
   --color-principal: var(--principal);
   --color-principal-texto: var(--principal-texto);
+  --color-marca: var(--marca);
+  --color-marca-suave: var(--marca-suave);
+  --color-ok: var(--ok);
+  --color-atencao: var(--atencao);
+  --color-erro: var(--erro);
+  --color-info: var(--info);
 }
 
 :root {
-  --fundo: #ffffff;
-  --superficie: #f4f4f4;
-  --superficie-2: #e6e6e6;
-  --texto: #0a0a0a;
-  --texto-suave: #3b3b3b;
-  --borda: #767676;
-  --borda-forte: #0a0a0a;
-  --principal: #111111;
+  --marca: #0b5d5b;
+  --marca-suave: #e3f2f0;
+  --fundo: #f7f8f8;
+  --superficie: #ffffff;
+  --superficie-2: #eef1f1;
+  --texto: #101515;
+  --texto-suave: #3e4a4a;
+  --borda: #6b7676;
+  --borda-forte: #101515;
+  --principal: #0b5d5b;
   --principal-texto: #ffffff;
-  --foco: #000000;
+  --ok: #1e6b32;
+  --atencao: #8a5300;
+  --erro: #a3231b;
+  --info: #1f4e8c;
+  --foco: #0b5d5b;
   --foco-halo: #ffffff;
+  --sombra-cartao: 0 1px 2px rgba(16, 21, 21, 0.06);
   --alvo-minimo: 48px;
   color-scheme: light;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --fundo: #0b0b0b;
-    --superficie: #181818;
-    --superficie-2: #262626;
-    --texto: #f5f5f5;
-    --texto-suave: #cfcfcf;
-    --borda: #8f8f8f;
-    --borda-forte: #f5f5f5;
-    --principal: #f5f5f5;
-    --principal-texto: #0b0b0b;
+    --marca: #5fd3c8;
+    --marca-suave: #0f2e2c;
+    --fundo: #0e1111;
+    --superficie: #171b1b;
+    --superficie-2: #222828;
+    --texto: #f2f5f5;
+    --texto-suave: #b9c4c4;
+    --borda: #7f8b8b;
+    --borda-forte: #f2f5f5;
+    --principal: #5fd3c8;
+    --principal-texto: #0e1111;
+    --ok: #7fd88f;
+    --atencao: #f2b866;
+    --erro: #ff9c92;
+    --info: #93b8f0;
+    --foco: #5fd3c8;
+    --foco-halo: #0e1111;
+    --sombra-cartao: none;
     color-scheme: dark;
   }
 }
@@ -82,7 +104,24 @@
     line-height: 1.55;
   }
 
-  /* Foco de teclado sempre visível: contorno preto de 3 px com halo branco (aparece no claro e no escuro). */
+  /* Escala de títulos (as classes utilitárias de cada tela ainda podem sobrescrever). */
+  h1 {
+    font-size: 1.75rem;
+    font-weight: 700;
+    line-height: 1.2;
+  }
+  h2 {
+    font-size: 1.375rem;
+    font-weight: 700;
+    line-height: 1.25;
+  }
+  h3 {
+    font-size: 1.125rem;
+    font-weight: 700;
+    line-height: 1.3;
+  }
+
+  /* Foco de teclado sempre visível: contorno de 3 px na cor da marca com halo do fundo (claro e escuro). */
   :focus-visible {
     outline: 3px solid var(--foco);
     outline-offset: 2px;
@@ -96,11 +135,11 @@
   }
 }
 
-/* Destaque do Ajudante: borda grossa dupla, sem cor. */
+/* Destaque do Ajudante: borda dupla grossa na cor da marca. */
 [data-ajudante-destaque='true'] {
-  outline: 4px solid var(--texto) !important;
+  outline: 4px solid var(--marca) !important;
   outline-offset: 4px;
-  box-shadow: 0 0 0 10px var(--fundo), 0 0 0 13px var(--texto) !important;
+  box-shadow: 0 0 0 10px var(--fundo), 0 0 0 13px var(--marca) !important;
   border-radius: var(--radius-md);
   position: relative;
   z-index: 40;
