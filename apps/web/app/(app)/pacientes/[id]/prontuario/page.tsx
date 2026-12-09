@@ -25,7 +25,7 @@ function Lista({ registros, profissionais }: { registros: Registro[]; profission
   return (
     <ol className="flex flex-col gap-3">
       {registros.map((r) => (
-        <li key={r.id} className="flex flex-col gap-2 rounded-md border-2 border-borda p-4">
+        <li key={r.id} className="flex flex-col gap-2 cartao p-4">
           <p className="font-bold">
             {formatarDia(r.data, new Date())} · {profissionais.get(r.profissionalId)?.nome} ·{' '}
             {r.status === 'assinado' ? 'assinado' : 'rascunho (não assinado)'}
@@ -48,7 +48,7 @@ function Lista({ registros, profissionais }: { registros: Registro[]; profission
             </dl>
           )}
           {r.adendos.map((a, i) => (
-            <p key={i} className="rounded-md border-2 border-dashed border-borda p-2">
+            <p key={i} className="aviso p-2">
               <strong>Adendo de {formatarDia(a.em, new Date())}:</strong> {a.texto}
             </p>
           ))}
@@ -88,7 +88,7 @@ export default function PaginaProntuario() {
         <p className="text-[0.95rem] font-bold uppercase tracking-wide text-texto-suave">Prontuário · fictício</p>
         <h1 className="text-[2rem] font-bold leading-tight">{nomeExibido(paciente)}</h1>
         {!clinico && (
-          <p role="status" className="flex items-start gap-2 rounded-md border-[3px] border-borda-forte p-3 font-bold">
+          <p role="status" className="aviso-info flex items-start gap-2 p-3 font-bold">
             <Lock aria-hidden className="mt-0.5 size-6 shrink-0" />
             Seu perfil não tem acesso ao conteúdo clínico. Aqui aparecem só a data e o profissional de cada registro.
           </p>
@@ -104,7 +104,7 @@ export default function PaginaProntuario() {
       </section>
 
       {sigilosos.length > 0 && (
-        <section aria-labelledby="t-sigilo" className="rounded-md border-[3px] border-double border-borda-forte p-4">
+        <section aria-labelledby="t-sigilo" className="aviso-info p-4">
           <h2 id="t-sigilo" className="mb-1 flex items-center gap-2 text-xl font-bold">
             <Lock aria-hidden className="size-6" />
             Psicologia — compartimento sigiloso

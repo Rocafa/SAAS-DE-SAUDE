@@ -141,6 +141,42 @@
   }
 }
 
+/*
+ * Peças do visual (spec do redesenho): cartão com raio de 12 px, borda de 1 px e sombra leve; campo com
+ * borda de 1 px (contraste >= 3:1, testado) que ganha a cor da marca no foco. Uma classe por papel, para
+ * todas as telas falarem a mesma língua.
+ */
+@utility cartao {
+  @apply rounded-xl border border-borda/40 bg-superficie shadow-[var(--sombra-cartao)];
+}
+@utility cartao-link {
+  @apply rounded-xl border border-borda/40 bg-superficie no-underline shadow-[var(--sombra-cartao)] transition-colors hover:border-marca hover:bg-marca-suave/40;
+}
+@utility campo {
+  @apply rounded-lg border border-borda bg-superficie transition-colors hover:border-texto-suave focus:border-marca;
+}
+
+/*
+ * Avisos dentro da tela, por tom. O texto continua na cor normal (contraste AAA) e o ícone/título dizem o
+ * que é: a cor só reforça. erro e atenção ganham faixa à esquerda.
+ */
+@utility aviso {
+  @apply rounded-xl border border-borda/40 bg-superficie-2;
+}
+@utility aviso-info {
+  @apply rounded-xl border border-info/40 bg-info/10;
+}
+@utility aviso-atencao {
+  @apply rounded-xl border border-atencao/50 border-l-4 border-l-atencao bg-atencao/10;
+}
+@utility aviso-erro {
+  @apply rounded-xl border border-erro/50 border-l-4 border-l-erro bg-erro/10;
+}
+/* Aviso flutuante (desfazer, Ajudante trabalhando): cartão elevado. */
+@utility flutuante {
+  @apply rounded-xl border border-borda/40 bg-superficie shadow-[0_12px_32px_-8px_rgba(16,21,21,0.28)];
+}
+
 /* Destaque do Ajudante: borda dupla grossa na cor da marca. */
 [data-ajudante-destaque='true'] {
   outline: 4px solid var(--marca) !important;

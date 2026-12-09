@@ -84,9 +84,9 @@ export function CorrigirDados({ paciente }: { paciente: Paciente }) {
     );
   }
   return (
-    <form onSubmit={salvar} noValidate aria-label="Corrigir dados do paciente" className="flex max-w-xl flex-col gap-4 rounded-md border-2 border-borda-forte p-4">
+    <form onSubmit={salvar} noValidate aria-label="Corrigir dados do paciente" className="flex max-w-xl flex-col gap-4 cartao p-4">
       {erro && (
-        <p role="alert" className="rounded-md border-[3px] border-borda-forte p-3 font-bold">
+        <p role="alert" className="aviso-erro p-3 font-bold">
           {erro}
         </p>
       )}
@@ -112,7 +112,7 @@ export function CorrigirDados({ paciente }: { paciente: Paciente }) {
             </span>
           </label>
         ) : (
-          <p className="rounded-md border-2 border-dashed border-borda p-3">
+          <p className="aviso p-3">
             Essa mudança deixa o paciente mais novo e precisa do documento original conferido pelo administrador ou pelo profissional.
           </p>
         ))}

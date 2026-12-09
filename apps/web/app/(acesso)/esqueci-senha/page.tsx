@@ -22,7 +22,7 @@ export default function PaginaEsqueciSenha() {
       <h1 className="text-[1.75rem] font-bold">Esqueci a senha</h1>
       {enviado ? (
         // Mesma resposta exista ou não o e-mail: não revela quem tem conta.
-        <p role="status" className="rounded-md border-2 border-borda-forte p-3">
+        <p role="status" className="cartao p-3">
           Se esse e-mail estiver cadastrado, chega um link em alguns minutos. Ele vale 30 minutos. Confira também o lixo eletrônico.
         </p>
       ) : (
@@ -30,7 +30,7 @@ export default function PaginaEsqueciSenha() {
           <label htmlFor="s-email" className="font-bold">
             Seu e-mail
           </label>
-          <input id="s-email" type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} className="min-h-14 w-full rounded-md border-2 border-borda-forte bg-fundo px-4 text-lg" />
+          <input id="s-email" type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} className="min-h-14 w-full campo px-4 text-lg" />
           {erro && <p role="alert" className="font-bold">⚠ {erro}</p>}
           <Botao type="submit" tamanho="grande">
             <Mail aria-hidden />

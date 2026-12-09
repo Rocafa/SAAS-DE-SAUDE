@@ -73,7 +73,7 @@ export function AvisosProvider({ children }: { children: ReactNode }) {
             onMouseLeave={() => setPausado(false)}
             onFocus={() => setPausado(true)}
             onBlur={() => setPausado(false)}
-            className="pointer-events-auto flex w-full max-w-xl flex-wrap items-center gap-3 rounded-lg border-[3px] border-borda-forte bg-fundo p-3 shadow-[0_6px_0_0_var(--texto)]"
+            className="pointer-events-auto flex w-full max-w-xl flex-wrap items-center gap-3 flutuante p-3"
           >
             {aviso.erro ? <TriangleAlert aria-hidden className="size-6 shrink-0" /> : <Check aria-hidden className="size-6 shrink-0" />}
             <span className="min-w-40 flex-1 font-bold">{aviso.texto}</span>

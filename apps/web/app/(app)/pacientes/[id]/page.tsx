@@ -199,7 +199,7 @@ export default function PaginaFicha() {
                   <SeloStatus status={a.status} />
                 </div>
                 {cancelando === a.id ? (
-                  <div role="alertdialog" aria-label="Confirmar cancelamento" className="flex flex-col gap-3 rounded-md border-[3px] border-borda-forte p-3">
+                  <div role="alertdialog" aria-label="Confirmar cancelamento" className="aviso-atencao flex flex-col gap-3 p-3">
                     <p className="font-bold">Cancelar a consulta de {nome} {formatarDia(a.data, new Date())} às {a.hora}?</p>
                     <p className="text-texto-suave">Você ainda pode desfazer logo depois.</p>
                     <div className="flex flex-wrap gap-2">
@@ -354,7 +354,7 @@ export default function PaginaFicha() {
               <label htmlFor="motivo" className="font-bold">
                 Motivo
               </label>
-              <select id="motivo" value={motivo} onChange={(e) => setMotivo(e.target.value)} className="min-h-14 rounded-md border-2 border-borda-forte bg-fundo px-4 text-lg">
+              <select id="motivo" value={motivo} onChange={(e) => setMotivo(e.target.value)} className="min-h-14 campo px-4 text-lg">
                 {['Terminou o tratamento', 'Mudou de clínica', 'Mudou de cidade', 'Pediu para sair', 'Outro'].map((m) => (
                   <option key={m}>{m}</option>
                 ))}

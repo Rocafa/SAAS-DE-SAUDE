@@ -15,7 +15,7 @@ import { paraIsoLocal } from '@/lib/ajudante/datas';
 import { mensagemParaTela } from '@/lib/api/portal';
 import { dataBr, prazoBr, tituloDosDados, validarCorrecao } from '@/lib/portal';
 
-const CAMPO = 'rounded-md border-2 border-borda-forte bg-fundo p-3 text-lg';
+const CAMPO = 'campo p-3 text-lg';
 
 export default function PortalDados() {
   const { api, vinculo } = usePortal();
@@ -66,7 +66,7 @@ export default function PortalDados() {
       </p>
       <dl className="mb-6 flex flex-col gap-3">
         {linhas.map(([t, v]) => (
-          <div key={t} className="rounded-md border-2 border-borda p-3">
+          <div key={t} className="cartao p-3">
             <dt className="text-[0.95rem] font-bold text-texto-suave">{t}</dt>
             <dd className="text-lg">{v}</dd>
           </div>

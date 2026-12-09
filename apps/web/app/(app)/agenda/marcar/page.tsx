@@ -31,7 +31,7 @@ export default function PaginaMarcar() {
 type Erros = Partial<Record<'paciente' | 'dia' | 'hora' | 'geral', string>>;
 
 const CAMPO =
-  'min-h-14 w-full rounded-md border-2 border-borda-forte bg-fundo px-4 text-lg aria-[invalid=true]:border-[3px] aria-[invalid=true]:border-dashed';
+  'min-h-14 w-full campo px-4 text-lg aria-[invalid=true]:border-[3px] aria-[invalid=true]:border-dashed aria-[invalid=true]:border-erro';
 
 function FormularioMarcar() {
   const router = useRouter();
@@ -222,7 +222,7 @@ function FormularioMarcar() {
       </Titulo>
       <form onSubmit={enviar} noValidate className="flex max-w-xl flex-col gap-6">
         {erros.geral && (
-          <p role="alert" className="rounded-md border-[3px] border-borda-forte p-3 font-bold">
+          <p role="alert" className="aviso-erro p-3 font-bold">
             {erros.geral}
           </p>
         )}
@@ -232,7 +232,7 @@ function FormularioMarcar() {
             1. Paciente
           </label>
           {escolhido ? (
-            <div className="flex min-h-14 items-center gap-3 rounded-md border-2 border-borda-forte bg-superficie px-4">
+            <div className="flex min-h-14 items-center gap-3 cartao px-4">
               <UserRound aria-hidden className="size-6" />
               <span className="flex-1 text-lg font-bold" id={ids.paciente} tabIndex={-1} data-testid="paciente-escolhido">
                 {nomeExibido(escolhido)}
@@ -286,7 +286,7 @@ function FormularioMarcar() {
                           setBusca('');
                           setErros((e) => ({ ...e, paciente: undefined }));
                         }}
-                        className="flex min-h-12 w-full items-center gap-3 rounded-md border-2 border-borda px-3 text-left hover:border-borda-forte"
+                        className="flex min-h-12 w-full items-center gap-3 cartao-link px-3 text-left"
                       >
                         <UserRound aria-hidden className="size-5" />
                         <span className="font-bold">{nomeExibido(p)}</span>
@@ -357,7 +357,7 @@ function FormularioMarcar() {
               Mais opções (profissional e tipo)
             </Botao>
             {maisOpcoes && (
-              <div className="grid gap-4 rounded-md border-2 border-borda p-4 sm:grid-cols-2">
+              <div className="grid gap-4 cartao p-4 sm:grid-cols-2">
                 <div className="flex flex-col gap-2">
                   <label htmlFor={ids.prof} className="font-bold">
                     Com quem

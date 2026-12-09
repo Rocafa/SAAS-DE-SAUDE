@@ -131,7 +131,7 @@ function Documentos() {
           <fieldset className="flex flex-col gap-2">
             <legend className="mb-2 text-lg font-bold">1. Qual documento</legend>
             {!clinico && pedidoTipo === 'atestado' && (
-              <p role="status" className="mb-2 rounded-md border-2 border-dashed border-borda p-3">
+              <p role="status" className="mb-2 aviso p-3">
                 O atestado é emitido pelo profissional que atendeu. Aqui você emite declaração de comparecimento e recibo.
               </p>
             )}
@@ -159,7 +159,7 @@ function Documentos() {
             </select>
           </div>
           {tipoAtual === 'atestado' ? (
-            <p className="rounded-md border-2 border-borda p-3">
+            <p className="cartao p-3">
               <strong>3. Assinado por:</strong> {prof?.nome ?? 'você'} (você). O atestado só sai em nome de quem atendeu.
             </p>
           ) : (
@@ -230,7 +230,7 @@ function Documentos() {
             </div>
           )}
           {erros.length > 0 && (
-            <div role="status" className="rounded-md border-2 border-dashed border-borda p-3 font-bold">
+            <div role="status" className="aviso p-3 font-bold">
               <ul className="flex flex-col gap-1">
                 {erros.map((e) => (
                   <li key={e}>⚠ {e}</li>
@@ -259,7 +259,7 @@ function Documentos() {
               <p>{prof?.registro}</p>
             </div>
           </div>
-          <p className="flex items-start gap-2 rounded-md border-2 border-dashed border-borda p-3">
+          <p className="flex items-start gap-2 aviso p-3">
             <FileSignature aria-hidden className="mt-0.5 size-6 shrink-0" />
             Assinatura digital ICP-Brasil: em breve. Por enquanto, imprima e assine à mão.
           </p>

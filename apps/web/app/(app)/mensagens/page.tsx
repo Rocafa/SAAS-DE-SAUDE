@@ -9,6 +9,7 @@ import { useState } from 'react';
 import { useConsulta, useDados } from '@/components/app/dados';
 import { Titulo } from '@/components/app/estrutura';
 import { Botao } from '@/components/ui/botao';
+import { Avatar } from '@/components/ui/avatar';
 import { Carregando, Erro, Vazio } from '@/components/ui/estados';
 import { nomeExibido } from '@/lib/api/tipos';
 import { cn } from '@/lib/utils';
@@ -27,7 +28,7 @@ export default function PaginaMensagens() {
   return (
     <>
       <Titulo descricao="As conversas de WhatsApp da clínica num lugar só.">Mensagens</Titulo>
-      <p className="mb-6 flex items-start gap-2 rounded-md border-2 border-dashed border-borda p-3 font-bold">
+      <p className="mb-6 flex items-start gap-2 aviso p-3 font-bold">
         <MessageCircle aria-hidden className="mt-0.5 size-6 shrink-0" />
         Prévia: o WhatsApp entra numa próxima etapa. Aqui nada é enviado nem recebido de verdade, e as conversas são fictícias.
       </p>
@@ -45,10 +46,12 @@ export default function PaginaMensagens() {
                     type="button"
                     aria-pressed={aberta === c.id}
                     onClick={() => setAberta(c.id)}
-                    className={cn('flex min-h-16 w-full flex-col rounded-md border-2 px-3 py-2 text-left', aberta === c.id ? 'border-borda-forte bg-superficie-2' : 'border-borda')}
+                    className={cn('cartao-link flex min-h-16 w-full flex-row items-center gap-3 px-3 py-2 text-left', aberta === c.id && 'border-marca bg-marca-suave')}
                   >
+                    <Avatar nome={nome(c.pacienteId)} className="size-10" />
+                    <span className="flex min-w-0 flex-1 flex-col">
                     <span className="flex items-center justify-between gap-2 font-bold">
-                      {nome(c.pacienteId)}
+                      <span className="truncate">{nome(c.pacienteId)}</span>
                       {c.naoLidas > 0 && (
                         <span className="rounded-full bg-principal px-2 text-[0.85rem] text-principal-texto">
                           {c.naoLidas} {c.naoLidas === 1 ? 'nova' : 'novas'}
@@ -56,6 +59,7 @@ export default function PaginaMensagens() {
                       )}
                     </span>
                     <span className="truncate text-[0.95rem] text-texto-suave">{c.mensagens.at(-1)?.texto}</span>
+                    </span>
                   </button>
                 </li>
               ))}
@@ -64,7 +68,7 @@ export default function PaginaMensagens() {
               const c = consulta.dados.find((x) => x.id === aberta);
               if (!c) return <Vazio titulo="Escolha uma conversa" oQueFazer="Aperte num nome ao lado para ler as mensagens." />;
               return (
-                <section aria-label={`Conversa com ${nome(c.pacienteId)}`} className="flex flex-col gap-3 rounded-md border-2 border-borda p-3">
+                <section aria-label={`Conversa com ${nome(c.pacienteId)}`} className="flex flex-col gap-3 cartao p-3">
                   <h2 className="text-lg font-bold">{nome(c.pacienteId)}</h2>
                   <ol className="flex flex-col gap-2">
                     {c.mensagens.map((m, i) => (
@@ -72,7 +76,7 @@ export default function PaginaMensagens() {
                         key={i}
                         className={cn(
                           'max-w-[85%] rounded-lg px-3 py-2',
-                          m.de === 'clinica' ? 'self-end bg-principal text-principal-texto' : 'self-start border-2 border-borda bg-fundo',
+                          m.de === 'clinica' ? 'self-end bg-principal text-principal-texto' : 'self-start bg-superficie-2',
                         )}
                       >
                         <span className="sr-only">{m.de === 'clinica' ? 'Clínica: ' : 'Paciente: '}</span>
@@ -85,7 +89,7 @@ export default function PaginaMensagens() {
                     <label htmlFor="resposta" className="sr-only">
                       Resposta
                     </label>
-                    <input id="resposta" disabled placeholder="Responder (em breve)" className="min-h-14 flex-1 rounded-md border-2 border-borda bg-superficie px-4 text-lg" />
+                    <input id="resposta" disabled placeholder="Responder (em breve)" className="min-h-14 flex-1 campo px-4 text-lg" />
                     <Botao disabled>
                       <Send aria-hidden />
                       Enviar

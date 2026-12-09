@@ -10,7 +10,7 @@ import { Botao } from './botao';
 
 export function Carregando({ texto = 'Carregando…' }: { texto?: string }) {
   return (
-    <div role="status" aria-live="polite" className="flex items-center gap-3 rounded-lg border-2 border-borda p-5">
+    <div role="status" aria-live="polite" className="flex items-center gap-3 cartao p-5">
       <Loader2 aria-hidden className="size-6 animate-spin" />
       <span>{texto}</span>
     </div>
@@ -19,7 +19,7 @@ export function Carregando({ texto = 'Carregando…' }: { texto?: string }) {
 
 export function Vazio({ titulo, oQueFazer, acao }: { titulo: string; oQueFazer: string; acao?: ReactNode }) {
   return (
-    <div className="flex flex-col items-start gap-3 rounded-lg border-2 border-dashed border-borda p-5">
+    <div className="flex flex-col items-start gap-3 rounded-xl border-2 border-dashed border-borda/60 p-5">
       <p className="flex items-center gap-3 text-lg font-bold">
         <Inbox aria-hidden className="size-6" />
         {titulo}
@@ -32,7 +32,7 @@ export function Vazio({ titulo, oQueFazer, acao }: { titulo: string; oQueFazer: 
 
 export function Erro({ mensagem, tentarDeNovo }: { mensagem: string; tentarDeNovo: () => void }) {
   return (
-    <div role="alert" className="flex flex-col items-start gap-3 rounded-lg border-[3px] border-borda-forte p-5">
+    <div role="alert" className="aviso-erro flex flex-col items-start gap-3 p-5">
       <p className="flex items-center gap-3 text-lg font-bold">
         <AlertTriangle aria-hidden className="size-6" />
         Não deu certo

@@ -17,7 +17,7 @@ export default function PaginaEscolherClinica() {
       <ul className="flex flex-col gap-2">
         {CLINICAS.map((c) => (
           <li key={c.id}>
-            <button type="button" onClick={() => router.push('/inicio')} className="flex min-h-16 w-full items-center gap-3 rounded-md border-2 border-borda-forte px-4 text-left">
+            <button type="button" onClick={() => router.push('/inicio')} className="flex min-h-16 w-full items-center gap-3 cartao-link px-4 text-left">
               <Building2 aria-hidden className="size-6" />
               <span className="flex flex-col">
                 <span className="text-lg font-bold">{c.nome}</span>

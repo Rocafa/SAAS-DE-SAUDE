@@ -437,14 +437,14 @@ export function ListaEspera() {
               autoComplete="off"
               aria-invalid={!!erro}
               aria-describedby={erro ? 'espera-erro' : undefined}
-              className="min-h-14 rounded-md border-2 border-borda-forte bg-fundo px-4 text-lg"
+              className="min-h-14 campo px-4 text-lg"
             />
             {sugestoes.map(({ paciente }) => (
               <button
                 key={paciente.id}
                 type="button"
                 onClick={() => setPacienteId(paciente.id)}
-                className="min-h-12 rounded-md border-2 border-borda px-3 text-left font-bold"
+                className="min-h-12 cartao-link px-3 text-left font-bold"
               >
                 {nomeExibido(paciente)}
               </button>
@@ -468,7 +468,7 @@ export function ListaEspera() {
               onChange={(e) => setPreferencia(e.target.value)}
               placeholder="Ex.: terça de manhã"
               aria-describedby="espera-dica"
-              className="min-h-14 rounded-md border-2 border-borda-forte bg-fundo px-4 text-lg"
+              className="min-h-14 campo px-4 text-lg"
             />
           </div>
           <Botao type="submit" className="self-start">

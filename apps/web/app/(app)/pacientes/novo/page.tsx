@@ -15,7 +15,7 @@ import { paraIsoLocal } from '@/lib/ajudante/datas';
 import { formatarCpf, formatarTelefone, idade, validarCpf, validarNome, validarTelefone } from '@/lib/agenda';
 
 const CAMPO =
-  'min-h-14 w-full rounded-md border-2 border-borda-forte bg-fundo px-4 text-lg aria-[invalid=true]:border-[3px] aria-[invalid=true]:border-dashed';
+  'min-h-14 w-full campo px-4 text-lg aria-[invalid=true]:border-[3px] aria-[invalid=true]:border-dashed aria-[invalid=true]:border-erro';
 
 type Campo = 'nome' | 'telefone' | 'cpf' | 'nascimento' | 'respNome' | 'respTelefone';
 
@@ -118,7 +118,7 @@ export default function PaginaNovoPaciente() {
       <Titulo descricao="Só o nome e o telefone são obrigatórios. O resto dá para completar depois.">Cadastrar paciente</Titulo>
       <form onSubmit={enviar} noValidate className="flex max-w-xl flex-col gap-6">
         {erroGeral && (
-          <p role="alert" className="rounded-md border-[3px] border-borda-forte p-3 font-bold">
+          <p role="alert" className="aviso-erro p-3 font-bold">
             {erroGeral}
           </p>
         )}
@@ -137,7 +137,7 @@ export default function PaginaNovoPaciente() {
         {campo('cpf', 'CPF (opcional)', { inputMode: 'numeric', autoComplete: 'off' }, 'Só se precisar para recibo ou convênio.')}
 
         {menor && (
-          <fieldset className="flex flex-col gap-4 rounded-md border-2 border-borda-forte p-4">
+          <fieldset className="flex flex-col gap-4 cartao p-4">
             <legend className="px-2 text-lg font-bold">Responsável (paciente menor de idade)</legend>
             {campo('respNome', 'Nome do responsável')}
             <div className="flex flex-col gap-2">

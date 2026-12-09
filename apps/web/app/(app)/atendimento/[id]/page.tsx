@@ -22,7 +22,7 @@ import { formatarDia } from '@/lib/ajudante/datas';
 import { nomeExibido, type RascunhoIA as Rascunho, type Registro } from '@/lib/api/tipos';
 import { MODELOS, ehPerfilClinico, faltasParaAssinar, modeloDoProfissional } from '@/lib/prontuario';
 
-const CAMPO = 'w-full rounded-xl border-2 border-borda bg-superficie p-3 text-lg focus:border-marca';
+const CAMPO = 'campo w-full p-3 text-lg';
 
 export default function PaginaAtender() {
   const { id } = useParams<{ id: string }>();
@@ -229,7 +229,7 @@ export default function PaginaAtender() {
       </aside>
       <div className="flex min-w-0 flex-col gap-6">
       {modelo === 'psicologia' && (
-        <p className="flex items-start gap-3 rounded-md border-[3px] border-double border-borda-forte p-3">
+        <p className="aviso-info flex items-start gap-3 p-3">
           <Lock aria-hidden className="mt-0.5 size-6 shrink-0" />
           <span>
             <strong>Registro psicológico — compartimento sigiloso.</strong> Só você lê. Não aparece para a recepção nem para outros
@@ -255,7 +255,7 @@ export default function PaginaAtender() {
             ))}
           </dl>
           {registro?.adendos.map((a, i) => (
-            <p key={i} className="rounded-md border-2 border-dashed border-borda p-3">
+            <p key={i} className="aviso p-3">
               <strong>Adendo de {formatarDia(a.em, new Date())}:</strong> {a.texto}
             </p>
           ))}

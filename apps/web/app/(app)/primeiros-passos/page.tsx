@@ -110,7 +110,7 @@ export default function PaginaPrimeirosPassos() {
         )}
         {passo.id === 'tipos' &&
           tipos.map((t, k) => (
-            <fieldset key={k} className="grid gap-3 rounded-md border-2 border-borda p-3 sm:grid-cols-3">
+            <fieldset key={k} className="grid gap-3 cartao p-3 sm:grid-cols-3">
               <legend className="px-1 font-bold">Tipo {k + 1}</legend>
               {(['nome', 'minutos', 'valor'] as const).map((c) => (
                 <div key={c} className="flex flex-col gap-1">

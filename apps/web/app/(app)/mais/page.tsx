@@ -58,7 +58,7 @@ export default function PaginaMais() {
           <ul className="grid gap-2 sm:grid-cols-2">
             {PAGINAS.filter((p) => p.grupo === g && !FORA.has(p.id)).map((p) => (
               <li key={p.id}>
-                <Link href={p.rota} className="flex min-h-14 items-center justify-between gap-3 rounded-md border-2 border-borda px-4 text-lg font-bold">
+                <Link href={p.rota} className="flex min-h-14 items-center justify-between gap-3 cartao-link px-4 text-lg font-bold">
                   {p.titulo}
                   <ChevronRight aria-hidden className="size-6" />
                 </Link>

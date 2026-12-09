@@ -162,11 +162,15 @@ function EstruturaInterna({ children, foco }: { children: ReactNode; foco: boole
   );
 }
 
-export function Titulo({ children, descricao }: { children: ReactNode; descricao?: ReactNode }) {
+/** Título da tela; `acao` (ex.: o botão principal) fica à direita no computador e embaixo no celular. */
+export function Titulo({ children, descricao, acao }: { children: ReactNode; descricao?: ReactNode; acao?: ReactNode }) {
   return (
-    <header className="mb-6">
-      <h1 className="text-[1.75rem] font-bold leading-tight md:text-[2rem]">{children}</h1>
-      {descricao && <p className="mt-1 text-texto-suave">{descricao}</p>}
+    <header className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+      <div>
+        <h1 className="text-[1.75rem] font-bold leading-tight md:text-[2rem]">{children}</h1>
+        {descricao && <p className="mt-1 text-texto-suave">{descricao}</p>}
+      </div>
+      {acao && <div className="flex shrink-0 flex-wrap gap-3">{acao}</div>}
     </header>
   );
 }

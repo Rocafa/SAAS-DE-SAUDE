@@ -66,7 +66,7 @@ export default function PaginaGuias() {
           Cadastrar guia
         </Botao>
       ) : (
-        <form onSubmit={salvar} noValidate className="mb-8 grid max-w-2xl gap-4 rounded-md border-2 border-borda-forte p-4 sm:grid-cols-2">
+        <form onSubmit={salvar} noValidate className="mb-8 grid max-w-2xl gap-4 cartao p-4 sm:grid-cols-2">
           <div className="flex flex-col gap-2 sm:col-span-2">
             <label htmlFor="guia-paciente" className="font-bold">
               Paciente
@@ -109,7 +109,7 @@ export default function PaginaGuias() {
               const p = porId.get(g.pacienteId);
               const alertas = alertasGuia(g, new Date());
               return (
-                <li key={g.id} className={`flex flex-col gap-2 rounded-md p-3 ${alertas.length ? 'border-[3px] border-borda-forte' : 'border-2 border-borda'}`}>
+                <li key={g.id} className={`flex flex-col gap-2 p-3 ${alertas.length ? 'cartao border-l-4 border-l-atencao' : 'cartao'}`}>
                   <div className="flex flex-wrap items-center gap-3">
                     <ClipboardList aria-hidden className="size-6" />
                     <Link href={`/pacientes/${g.pacienteId}`} className="text-lg font-bold">

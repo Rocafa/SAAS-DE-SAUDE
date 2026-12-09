@@ -47,7 +47,7 @@ export default function PaginaAtendimento() {
         Atendimento
       </Titulo>
       {!profId && (
-        <p className="mb-6 rounded-md border-2 border-dashed border-borda p-3">
+        <p className="mb-6 aviso p-3">
           Você entrou como <strong>{usuario?.nome}</strong>. Para ver como o profissional usa, troque em{' '}
           <Link href="/mais">Mais opções › Demonstração</Link>.
         </p>
@@ -63,14 +63,14 @@ export default function PaginaAtendimento() {
               const p = consulta.dados.pacientes.get(g.pacienteId);
               const assinado = registro?.status === 'assinado';
               return (
-                <li key={g.id} className="flex flex-wrap items-center gap-3 rounded-md border-2 border-borda p-3">
+                <li key={g.id} className="flex flex-wrap items-center gap-3 cartao p-3">
                   <span className="w-16 text-lg font-bold tabular-nums">{g.hora}</span>
                   <span className="flex min-w-40 flex-1 flex-col">
                     <span className="text-lg font-bold">{p ? nomeExibido(p) : 'Paciente'}</span>
                     <span className="text-[0.95rem] text-texto-suave">{consulta.dados.profissionais.get(g.profissionalId)?.nome}</span>
                   </span>
                   <SeloStatus status={g.status} />
-                  {registro && !assinado && <span className="rounded-sm border-2 border-dashed border-borda px-2 text-[0.9rem] font-bold">Rascunho</span>}
+                  {registro && !assinado && <span className="rounded-full border border-dashed border-borda px-2.5 text-[0.9rem] font-bold">Rascunho</span>}
                   {profId === g.profissionalId && (
                     <Botao asChild variante={assinado ? 'contorno' : 'principal'} tamanho="pequeno">
                       <Link href={`/atendimento/${g.id}`}>

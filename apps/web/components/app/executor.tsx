@@ -257,7 +257,7 @@ export function ExecutorProvider({ children }: { children: ReactNode }) {
         <div
           role="region"
           aria-label="Ajudante trabalhando"
-          className={`fixed inset-x-3 z-[60] mx-auto flex max-w-2xl flex-col gap-3 rounded-lg border-[3px] border-borda-forte bg-fundo p-4 shadow-[0_6px_0_0_var(--texto)] ${
+          className={`fixed inset-x-3 z-[60] mx-auto flex max-w-2xl flex-col gap-3 flutuante p-4 ${
             painelEmCima ? 'top-3' : 'bottom-24 md:bottom-6'
           }`}
         >

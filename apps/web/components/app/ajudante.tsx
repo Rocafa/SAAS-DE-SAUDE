@@ -279,7 +279,7 @@ export function Ajudante() {
                               <span className="font-bold">{r.titulo}</span>
                               {r.detalhe && <span className="text-[0.95rem] text-texto-suave">{r.detalhe}</span>}
                               {r.requiresConfirm && (
-                                <span className="mt-1 self-start rounded-sm border-2 border-borda px-2 text-[0.85rem] font-bold">
+                                <span className="mt-1 self-start rounded-full bg-superficie-2 px-2.5 text-[0.85rem] font-bold">
                                   pede sua confirmação
                                 </span>
                               )}
@@ -323,7 +323,7 @@ function EscolherModo({
       <p className="text-xl font-bold">{resultado.titulo}</p>
       {resultado.detalhe && <p className="text-texto-suave">{resultado.detalhe}</p>}
       {resultado.requiresConfirm && (
-        <p className="rounded-md border-2 border-dashed border-borda p-3">
+        <p className="aviso p-3">
           O Ajudante abre a tela e preenche. <strong>Quem confirma é você</strong>: ele para no botão de confirmar.
         </p>
       )}
@@ -352,7 +352,7 @@ function ArtigoAjuda({ artigo, voltar }: { artigo: Artigo; voltar: () => void })
       <ol className="flex flex-col gap-3">
         {artigo.passos.map((p, i) => (
           <li key={p} className="flex gap-3">
-            <span className="flex size-9 shrink-0 items-center justify-center rounded-full border-2 border-borda-forte font-bold">
+            <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-marca-suave font-bold text-marca">
               {i + 1}
             </span>
             <span className="pt-1">{p}</span>

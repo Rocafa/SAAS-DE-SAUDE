@@ -31,7 +31,7 @@ export default function PaginaRecibos() {
             {consulta.dados.recibos.map((r) => {
               const p = consulta.dados.pacientes.get(r.pacienteId);
               return (
-                <li key={r.id} className="flex flex-wrap items-center gap-3 rounded-md border-2 border-borda p-3">
+                <li key={r.id} className="flex flex-wrap items-center gap-3 cartao p-3">
                   <span className="flex-1">
                     <strong>{p ? nomeExibido(p) : 'Paciente'}</strong> · {formatarDia(r.data, new Date())} · {NOME_FORMA[r.forma]}
                   </span>

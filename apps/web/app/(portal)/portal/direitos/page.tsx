@@ -91,7 +91,7 @@ export default function PortalDireitos() {
         </h2>
         <ul className="flex flex-col gap-3">
           {cons.map((c) => (
-            <li key={c.finalidade} className="flex flex-col gap-2 rounded-md border-2 border-borda p-3">
+            <li key={c.finalidade} className="flex flex-col gap-2 cartao p-3">
               <p className="font-bold">{c.titulo}</p>
               <p className="text-texto-suave">{c.explicacao}</p>
               <p className={cn(c.resposta === 'sim' ? 'font-bold' : '', c.resposta === 'nao_respondido' ? 'italic' : '')} data-testid={`consentimento-${c.finalidade}`}>
@@ -117,7 +117,7 @@ export default function PortalDireitos() {
         </h2>
         <ul className="flex flex-col gap-3">
           {direitosDoVinculo(paciente).map((d) => (
-            <li key={d.tipo} className="flex flex-col gap-2 rounded-md border-2 border-borda p-3">
+            <li key={d.tipo} className="flex flex-col gap-2 cartao p-3">
               <p className="font-bold">{d.titulo}</p>
               <p className="text-texto-suave">{d.explicacao}</p>
               {d.tipo === 'correcao' ? (
@@ -157,7 +157,7 @@ export default function PortalDireitos() {
         ) : (
           <ul className="flex flex-col gap-2">
             {pedidos.map((p) => (
-              <li key={p.id} className="flex flex-col gap-1 rounded-md border-2 border-borda p-3">
+              <li key={p.id} className="flex flex-col gap-1 cartao p-3">
                 <span>
                   <strong>Protocolo {p.protocolo}</strong> · {tituloDoPedido(p.tipo, paciente)} ·{' '}
                   {p.situacao === 'respondido' ? 'respondido' : `resposta até ${prazoBr(p.prazo)}`}

@@ -68,7 +68,7 @@ export default function PaginaRelatorios() {
                   ['Taxa de faltas', `${r.taxaFaltas}%`],
                   ['Recebido', reais(r.recebido)],
                 ].map(([t, v]) => (
-                  <div key={t} className="rounded-md border-2 border-borda p-4">
+                  <div key={t} className="cartao p-4">
                     <dt>{t}</dt>
                     <dd className="text-[1.75rem] font-bold tabular-nums" data-testid={`kpi-${t}`}>
                       {v}

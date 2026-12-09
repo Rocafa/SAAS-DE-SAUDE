@@ -59,7 +59,7 @@ export default function PortalDocumentos() {
           ) : (
             <ul className="flex flex-col gap-2">
               {consulta.dados.recibos.map((r) => (
-                <li key={r.id} className="flex flex-wrap items-center gap-3 rounded-md border-2 border-borda p-3">
+                <li key={r.id} className="flex flex-wrap items-center gap-3 cartao p-3">
                   <FileText aria-hidden className="size-6" />
                   <span className="flex-1">
                     <strong>Recibo nº {r.numero}</strong> · {formatarDia(r.data, new Date())} · {centavosEmReais(r.valorCentavos)} ({NOME_FORMA_PORTAL[r.forma]})

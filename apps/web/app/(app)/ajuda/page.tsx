@@ -30,7 +30,7 @@ export default function PaginaAjuda() {
           value={busca}
           onChange={(e) => setBusca(e.target.value)}
           placeholder="Ex.: cancelar consulta"
-          className="min-h-14 w-full rounded-md border-2 border-borda-forte bg-fundo pl-12 pr-4 text-lg"
+          className="min-h-14 w-full campo pl-12 pr-4 text-lg"
         />
       </div>
       {lista.length === 0 ? (
@@ -38,7 +38,7 @@ export default function PaginaAjuda() {
       ) : (
         <ul className="flex flex-col gap-2">
           {lista.map((a) => (
-            <li key={a.id} className="rounded-md border-2 border-borda">
+            <li key={a.id} className="cartao">
               <button
                 type="button"
                 aria-expanded={aberto === a.id}
@@ -54,7 +54,7 @@ export default function PaginaAjuda() {
                 <ol id={`art-${a.id}`} className="flex flex-col gap-3 border-t-2 border-borda p-4">
                   {a.passos.map((p, i) => (
                     <li key={p} className="flex gap-3">
-                      <span className="flex size-9 shrink-0 items-center justify-center rounded-full border-2 border-borda-forte font-bold">{i + 1}</span>
+                      <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-marca-suave font-bold text-marca">{i + 1}</span>
                       <span className="pt-1">{p}</span>
                     </li>
                   ))}
@@ -64,7 +64,7 @@ export default function PaginaAjuda() {
           ))}
         </ul>
       )}
-      <section aria-labelledby="t-suporte" className="mt-8 flex items-start gap-3 rounded-md border-2 border-dashed border-borda p-4">
+      <section aria-labelledby="t-suporte" className="mt-8 flex items-start gap-3 aviso p-4">
         <LifeBuoy aria-hidden className="mt-1 size-6 shrink-0" />
         <div>
           <h2 id="t-suporte" className="text-lg font-bold">

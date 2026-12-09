@@ -100,7 +100,7 @@ function SoAdmin({ children, oQue }: { children: ReactNode; oQue: string }) {
   // nada do conteúdo de administrador aparece.
   if (!usuario) return <Carregando />;
   if (usuario.papel !== 'admin') {
-    return <p className="rounded-md border-2 border-dashed border-borda p-3 font-bold">Só o administrador da clínica {oQue}.</p>;
+    return <p className="aviso p-3 font-bold">Só o administrador da clínica {oQue}.</p>;
   }
   return <>{children}</>;
 }
@@ -158,14 +158,14 @@ function SecaoUsuarios() {
         {consulta.estado === 'pronto' && (
           <ul className="flex flex-col gap-2">
             {consulta.dados.map((m) => (
-              <li key={m.id} className="flex flex-col gap-2 rounded-md border-2 border-borda p-3">
+              <li key={m.id} className="flex flex-col gap-2 cartao p-3">
                 <div className="flex flex-wrap items-center gap-3">
                   <span className="flex-1">
                     <strong>{m.nome}</strong> · {m.email}
                   </span>
-                  <span className="rounded-sm border-2 border-borda px-2 text-[0.9rem]">{NOME_PAPEL[m.papel]}</span>
+                  <span className="rounded-full bg-superficie-2 px-2.5 text-[0.9rem]">{NOME_PAPEL[m.papel]}</span>
                   {m.situacao === 'convite_enviado' && (
-                    <span className="flex items-center gap-1 rounded-sm border-2 border-dashed border-borda px-2 text-[0.9rem]">
+                    <span className="flex items-center gap-1 rounded-full border border-dashed border-borda px-2.5 text-[0.9rem]">
                       <Mail aria-hidden className="size-4" /> Convite enviado
                     </span>
                   )}
@@ -307,7 +307,7 @@ function SecaoTipos() {
     <>
       <ul className="flex flex-col gap-2">
         {consulta.dados.map((t) => (
-          <li key={t.id} className="flex flex-wrap items-center gap-3 rounded-md border-2 border-borda p-3">
+          <li key={t.id} className="flex flex-wrap items-center gap-3 cartao p-3">
             <span className="flex-1 font-bold">{t.nome}</span>
             <span>{t.minutos} min</span>
             <span className="font-bold tabular-nums">{reais(t.valor)}</span>
@@ -324,7 +324,7 @@ function SecaoModelos() {
     <>
       <ul className="flex flex-col gap-3">
         {Object.values(MODELOS).map((m) => (
-          <li key={m.nome} className="rounded-md border-2 border-borda p-3">
+          <li key={m.nome} className="cartao p-3">
             <p className="font-bold">{m.nome}</p>
             <p className="text-texto-suave">{m.campos.map((c) => c.rotulo + (c.obrigatorio ? ' (obrigatório)' : '')).join(' · ')}</p>
           </li>
@@ -412,7 +412,7 @@ function SecaoPrivacidade() {
 
   return (
     <div className="flex flex-col gap-8">
-      <section aria-labelledby="t-exportar" className="rounded-md border-[3px] border-borda-forte p-4">
+      <section aria-labelledby="t-exportar" className="cartao border-l-4 border-l-marca p-4">
         <h2 id="t-exportar" className="mb-2 flex items-center gap-2 text-xl font-bold">
           <Download aria-hidden className="size-6" />
           Baixar todos os dados da clínica
@@ -482,7 +482,7 @@ function SecaoPrivacidade() {
       {admin ? (
         <TrilhaDeAcesso />
       ) : (
-        <p className="rounded-md border-2 border-dashed border-borda p-3 font-bold">Só o administrador da clínica vê quem acessou o quê.</p>
+        <p className="aviso p-3 font-bold">Só o administrador da clínica vê quem acessou o quê.</p>
       )}
     </div>
   );
@@ -510,7 +510,7 @@ function SecaoPlano() {
 
   return (
     <div className="flex max-w-2xl flex-col gap-6">
-      <section aria-labelledby="t-plano" className="rounded-md border-2 border-borda p-4">
+      <section aria-labelledby="t-plano" className="cartao p-4">
         <h2 id="t-plano" className="text-xl font-bold">
           {a.plano}
         </h2>
@@ -533,7 +533,7 @@ function SecaoPlano() {
 
       {a.status === 'ativa' ? (
         confirmando ? (
-          <div role="alertdialog" aria-label="Confirmar cancelamento" className="flex flex-col gap-3 rounded-md border-[3px] border-borda-forte p-4">
+          <div role="alertdialog" aria-label="Confirmar cancelamento" className="aviso-atencao flex flex-col gap-3 p-4">
             <p className="text-lg font-bold">Cancelar a assinatura?</p>
             <ul className="list-disc pl-6">
               <li>Sem multa e sem ligação.</li>
